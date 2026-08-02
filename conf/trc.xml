@@ -1,0 +1,937 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<trc_db unknown_exp_status="passed_ok">
+  <test name="isabelle-ts" type="package">
+    <objective>Isabelle Core Test Suite</objective>
+    <notes />
+    <iter result="PASSED">
+      <notes />
+      <test name="prologue" type="script">
+        <objective>Test suite prologue</objective>
+        <notes />
+        <iter result="PASSED">
+          <notes />
+        </iter>
+      </test>
+      <test name="smoke" type="package">
+        <objective>Smoke tests</objective>
+        <notes />
+        <iter result="PASSED">
+          <notes />
+          <test name="prologue" type="script">
+            <objective>Smoke group prologue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="availability" type="script">
+            <objective>Server availability</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="probe">is_logged_in</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="probe">unknown_path</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="unauthorized" type="script">
+            <objective>Unauthenticated access is refused</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="endpoint">itm_list</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="endpoint">itm_edit</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="endpoint">itm_del</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="endpoint">setting_list</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="endpoint">setting_edit</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="endpoint">secret_list</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="cors" type="script">
+            <objective>Cross-origin headers</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="origin">allowed</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="origin">extra</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="origin">denied</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="preflight" type="script">
+            <objective>Cross-origin preflight</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="origin">allowed</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="origin">denied</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="methods" type="script">
+            <objective>Unregistered methods</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="probe">get_on_post</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="probe">post_on_get</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="probe">head_on_get</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="probe">delete</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="payload_limit" type="script">
+            <objective>Payload limit</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="body">under</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="body">json_over</arg>
+              <notes />
+            </iter>
+            <iter result="FAILED">
+              <arg name="body">form_over</arg>
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>A request past the configured payload limit was not refused</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="system_update" type="script">
+            <objective>System update endpoint</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="caller">anonymous</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="caller">user</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="caller">admin</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="epilogue" type="script">
+            <objective>Smoke group epilogue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+        </iter>
+      </test>
+      <test name="auth" type="package">
+        <objective>Authentication tests</objective>
+        <notes />
+        <iter result="PASSED">
+          <notes />
+          <test name="prologue" type="script">
+            <objective>Authentication group prologue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="login" type="script">
+            <objective>Accepted and rejected credentials</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="scenario">valid_admin</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">valid_user</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">bad_password</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">unknown_user</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">inactive_user</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="session" type="script">
+            <objective>Session state and logout</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="role">admin</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="role">user</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="otp" type="script">
+            <objective>One-time password issuing</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="username">existing</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="username">missing</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="username">inactive</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="otp_lifecycle" type="script">
+            <objective>One-time password lifecycle</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="stage">single_use</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="stage">throttled</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="stage">attempts</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="cookie" type="script">
+            <objective>Session cookie as a credential</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="mode">attributes</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">tampered</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">truncated</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">foreign</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="revocation" type="script">
+            <objective>Session revocation on logout</objective>
+            <notes />
+            <iter result="FAILED">
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>Session cookie captured before logout is still accepted afterwards</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="role_flags" type="script">
+            <objective>Role flags become roles</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="flavour">explicit_false</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="flavour">inactive_admin</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="identity_confusion" type="script">
+            <objective>Login and e-mail namespaces overlap</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="registration" type="script">
+            <objective>Self-registration</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="scenario">fresh</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">taken_login</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">taken_email</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">unusable</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="user_exposure" type="script">
+            <objective>Account collection exposure</objective>
+            <notes />
+            <iter result="FAILED">
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>A plain account can read stored password hashes from the account collection</verdict>
+                </result>
+                <result value="FAILED">
+                  <verdict>A plain account can read one-time codes from the account collection</verdict>
+                </result>
+                <result value="FAILED">
+                  <verdict>A plain account can read stored password hashes from the account collection</verdict>
+                  <verdict>A plain account can read one-time codes from the account collection</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="epilogue" type="script">
+            <objective>Authentication group epilogue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+        </iter>
+      </test>
+      <test name="itm" type="package">
+        <objective>Item storage tests</objective>
+        <notes />
+        <iter result="PASSED">
+          <notes />
+          <test name="prologue" type="script">
+            <objective>Item group prologue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="crud" type="script">
+            <objective>Item lifecycle</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="merge">TRUE</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="merge">FALSE</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="list_query" type="script">
+            <objective>Listing queries</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="mode">all</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">limit</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">skip</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">id_range</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="list_ids" type="script">
+            <objective>Listing by identifier list</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="mode">subset</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">missing</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">paged</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">indexed</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">bad_value</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="list_edges" type="script">
+            <objective>Listing boundaries</objective>
+            <notes />
+            <iter result="FAILED">
+              <arg name="mode">limit_zero</arg>
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>A page limited to zero items came back holding the whole collection</verdict>
+                </result>
+              </results>
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">skip_past_end</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">no_match</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">or_filter</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="filter_guard" type="script">
+            <objective>Listing filter guard</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="filter">allowed</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="filter">regex</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="filter">credential_field</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="filter">bad_sort_key</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="filter">deep</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="data_fidelity" type="script">
+            <objective>Storage fidelity</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="kind">u64_extremes</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="kind">unicode</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="kind">dotted_keys</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="kind">long_string</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="kind">typed_maps</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="id_spoofing" type="script">
+            <objective>Identifier spoofing</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="mode">create</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">edit</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="malformed_query" type="script">
+            <objective>Malformed query strings</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="query">list_id</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="query">list_limit</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="query">no_collection</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="query">unknown_coll</arg>
+              <notes />
+            </iter>
+            <iter result="FAILED">
+              <arg name="query">edit_id</arg>
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>A malformed query string left the request without a response</verdict>
+                </result>
+              </results>
+            </iter>
+            <iter result="FAILED">
+              <arg name="query">del_id</arg>
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>A malformed query string left the request without a response</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="concurrency" type="script">
+            <objective>Concurrent creation</objective>
+            <notes />
+            <iter result="FAILED">
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>Concurrent creations were given the same identifier</verdict>
+                </result>
+                <result value="FAILED">
+                  <verdict>The collection holds fewer distinct items than were created</verdict>
+                </result>
+                <result value="FAILED">
+                  <verdict>The stored item count does not match the number of creations</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="epilogue" type="script">
+            <objective>Item group epilogue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+        </iter>
+      </test>
+      <test name="setting" type="package">
+        <objective>Settings and secrets tests</objective>
+        <notes />
+        <iter result="PASSED">
+          <notes />
+          <test name="prologue" type="script">
+            <objective>Settings group prologue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="settings" type="script">
+            <objective>Site settings</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="role">admin</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="role">user</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="replacement" type="script">
+            <objective>Settings write semantics</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="secrets" type="script">
+            <objective>Secret store</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="role">admin</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="role">user</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="secret_roundtrip" type="script">
+            <objective>Masked secret round trip</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="secret_fields" type="script">
+            <objective>Secret field masking</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="field">prefixed</arg>
+              <notes />
+            </iter>
+            <iter result="FAILED">
+              <arg name="field">credential</arg>
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>A field of a stored secret came back in clear</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="epilogue" type="script">
+            <objective>Settings group epilogue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+        </iter>
+      </test>
+      <test name="fuzz" type="package">
+        <objective>Adversarial sweeps</objective>
+        <notes />
+        <iter result="PASSED">
+          <notes />
+          <test name="prologue" type="script">
+            <objective>Fuzzing group prologue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="query" type="script">
+            <objective>Query parameter sweep</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="endpoint">list</arg>
+              <notes />
+            </iter>
+            <iter result="FAILED">
+              <arg name="endpoint">edit</arg>
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>The sweep found requests that got no answer at all</verdict>
+                </result>
+              </results>
+            </iter>
+            <iter result="FAILED">
+              <arg name="endpoint">del</arg>
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>The sweep found requests that got no answer at all</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="body" type="script">
+            <objective>Request body sweep</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="shape">json</arg>
+              <notes />
+            </iter>
+            <iter result="FAILED">
+              <arg name="shape">multipart</arg>
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>The sweep found requests that got no answer at all</verdict>
+                </result>
+              </results>
+            </iter>
+            <iter result="PASSED">
+              <arg name="shape">random</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="filter" type="script">
+            <objective>Listing filter sweep</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="side">hostile</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="side">benign</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="side">random</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="protocol" type="script">
+            <objective>Protocol sweep</objective>
+            <notes />
+            <iter result="FAILED">
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>The sweep found hostile input that was accepted</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="hang" type="script">
+            <objective>Unanswered requests</objective>
+            <notes />
+            <iter result="FAILED">
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>A request with an unfinished multipart body was never answered</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="epilogue" type="script">
+            <objective>Fuzzing group epilogue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+        </iter>
+      </test>
+      <test name="net" type="package">
+        <objective>Transport level tests</objective>
+        <notes />
+        <iter result="PASSED">
+          <notes />
+          <test name="prologue" type="script">
+            <objective>Transport group prologue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="handshake" type="script">
+            <objective>Agent-driven request</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="shape">whole</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="shape">dribble</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="slowloris" type="script">
+            <objective>Slow requests</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="part">headers</arg>
+              <notes />
+              <results>
+                <result value="PASSED"/>
+                <result value="FAILED">
+                  <verdict>Answering other clients took longer than the budget while slow requests were in flight</verdict>
+                </result>
+              </results>
+            </iter>
+            <iter result="FAILED">
+              <arg name="part">body</arg>
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>The server held every unfinished request open for the whole test</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="slow_read" type="script">
+            <objective>Slow readers</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+              <results>
+                <result value="PASSED"/>
+                <result value="FAILED">
+                  <verdict>The server did not recover once the slow readers went away</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="abort_storm" type="script">
+            <objective>Aborted connections</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="phase">before_request</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="phase">mid_request</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="phase">after_request</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="epilogue" type="script">
+            <objective>Transport group epilogue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+        </iter>
+      </test>
+      <test name="stress" type="package">
+        <objective>Stress tests</objective>
+        <notes />
+        <iter result="PASSED">
+          <notes />
+          <test name="prologue" type="script">
+            <objective>Stress group prologue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="parallel_load" type="script">
+            <objective>Parallel load</objective>
+            <notes />
+            <iter result="FAILED">
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>An item read back straight after creation held somebody else's data</verdict>
+                </result>
+                <result value="FAILED">
+                  <verdict>An item read back straight after creation held somebody else's data</verdict>
+                  <verdict>An item was gone from the store straight after its creation was confirmed</verdict>
+                </result>
+                <result value="FAILED">
+                  <verdict>An item read back straight after creation held somebody else's data</verdict>
+                  <verdict>Items survived the removals that confirmed them</verdict>
+                </result>
+                <result value="FAILED">
+                  <verdict>An item read back straight after creation held somebody else's data</verdict>
+                  <verdict>An item was gone from the store straight after its creation was confirmed</verdict>
+                  <verdict>Items survived the removals that confirmed them</verdict>
+                </result>
+                <result value="FAILED">
+                  <verdict>An item was gone from the store straight after its creation was confirmed</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="session_churn" type="script">
+            <objective>Session churn</objective>
+            <notes />
+            <iter result="FAILED">
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>A role change was not visible to the session that followed it</verdict>
+                </result>
+              </results>
+            </iter>
+          </test>
+          <test name="connection_flood" type="script">
+            <objective>Connection flood</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="mode">idle</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">partial</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="mode">slow_body</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="traffic" type="script">
+            <objective>Generated traffic</objective>
+            <notes />
+            <iter result="FAILED">
+              <arg name="target">status</arg>
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>Sustained traffic stalled before the generator finished</verdict>
+                </result>
+                <result value="PASSED"/>
+              </results>
+            </iter>
+            <iter result="FAILED">
+              <arg name="target">missing</arg>
+              <notes />
+              <results>
+                <result value="FAILED">
+                  <verdict>Sustained traffic stalled before the generator finished</verdict>
+                </result>
+                <result value="PASSED"/>
+              </results>
+            </iter>
+          </test>
+          <test name="epilogue" type="script">
+            <objective>Stress group epilogue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+        </iter>
+      </test>
+      <test name="epilogue" type="script">
+        <objective>Test suite epilogue</objective>
+        <notes />
+        <iter result="PASSED">
+          <notes />
+        </iter>
+      </test>
+    </iter>
+  </test>
+</trc_db>
