@@ -1,0 +1,259 @@
+<?xml version="1.0" ?>
+<package version="1.0">
+    <description>Adversarial sweeps</description>
+
+    <!-- @page isabelle-fuzz Fuzzing Tests
+          @objective Throw everything that breaks parsers at the endpoints
+                     and see what the server does with it.
+
+          @par Test Groups:
+          - @ref isabelle-fuzz-query - every query parameter, filled with the
+            hostile corpus
+          - @ref isabelle-fuzz-body - JSON and multipart bodies that are
+            broken in specific ways
+          - @ref isabelle-fuzz-filter - query documents aimed at the listing
+            filter, including the ones that must never get through
+          - @ref isabelle-fuzz-protocol - requests written by hand, below the
+            level a client library works at
+          - @ref isabelle-fuzz-hang - requests the server never answers
+
+          @par Notes:
+          - A sweep does not stop at the first misbehaviour. It classifies
+            every answer and reports one verdict per class, so a run says
+            what kinds of things are wrong rather than which one happened to
+            come first.
+          - The corpus is deterministic: the seed comes from
+            `TE_ISABELLE_FUZZ_SEED` and the number of generated cases from
+            `TE_ISABELLE_FUZZ_CASES`. Change the seed to go hunting; anything
+            new shows up as an unexpected verdict.
+    -->
+
+    <author mailto="maxim.menshikov@interpretica.io" />
+
+    <session track_conf="silent">
+        <!-- @page isabelle-fuzz-prologue Fuzzing Group Prologue
+              @objective Start from a server that is up and a collection that
+                         is empty.
+
+              @par Scenario:
+              -# Wait until the server answers.
+              -# Empty the test collection.
+        -->
+        <prologue>
+            <script name="prologue">
+                <objective>
+                    Prepare fuzzing group environment.
+
+                    @md
+                </objective>
+            </script>
+        </prologue>
+
+        <!-- @page isabelle-fuzz-epilogue Fuzzing Group Epilogue
+              @objective Check the server outlived the sweeps.
+
+              @par Scenario:
+              -# Issue one request and check it is answered.
+              -# Empty the test collection.
+        -->
+        <epilogue>
+            <script name="epilogue">
+                <objective>
+                    Finalize fuzzing group environment.
+
+                    - A sweep that killed the server would otherwise be
+                      reported only as a pile of failures in the next group.
+
+                    @md
+                </objective>
+            </script>
+        </epilogue>
+
+        <!-- @page isabelle-fuzz-query Query Parameter Sweep
+              @objective Fill every query parameter the item endpoints read
+                         with everything that breaks a parser.
+
+              @par Test Parameters:
+              | Parameter | Values              | Description        |
+              |===========|=====================|====================|
+              | endpoint  | list / edit / del   | Endpoint to sweep  |
+
+              @par Scenario:
+              -# Send every value of the corpus in every query parameter.
+              -# Send randomly generated parameter names and values.
+              -# Check the server is alive between batches.
+              -# Report one verdict per class of misbehaviour.
+
+              @par Expected Results:
+              - list: every request is answered, and refusals are refusals.
+              - edit, del: known issue. These endpoints parse the query
+                string with an unwrap, so any parameter the item model reads
+                as a number takes the handler down when it is not one, and
+                the caller is left with a closed connection.
+        -->
+        <run name="query">
+            <script name="query">
+                <objective>
+                    Sweep the query parameters.
+
+                    - The bar is deliberately low: the server may refuse
+                      anything it likes, but it has to answer, and it has to
+                      keep running.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="endpoint">
+                <value>list</value>
+                <value>edit</value>
+                <value>del</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-fuzz-body Request Body Sweep
+              @objective Send bodies no client would build on purpose.
+
+              @par Test Parameters:
+              | Parameter | Values                        | Description   |
+              |===========|===============================|===============|
+              | shape     | json / multipart / random     | Body to send  |
+
+              @par Scenario:
+              -# Send each broken body to every endpoint that decodes that
+                 shape.
+              -# Check the server is alive between batches.
+              -# Report one verdict per class of misbehaviour.
+
+              @par Expected Results:
+              - Every request is answered, with a refusal or with a result,
+                and nothing is answered with a server error.
+        -->
+        <run name="body">
+            <script name="body">
+                <objective>
+                    Sweep the request bodies.
+
+                    - Both decoders run before any check the handler makes,
+                      so both are the first thing a caller can aim at.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="shape">
+                <value>json</value>
+                <value>multipart</value>
+                <value>random</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-fuzz-filter Listing Filter Sweep
+              @objective Check the guard in front of the listing filter
+                         against a corpus built to get past it.
+
+              @par Test Parameters:
+              | Parameter | Values                       | Description     |
+              |===========|==============================|=================|
+              | side      | hostile / benign / random    | Corpus to send  |
+
+              @par Scenario:
+              -# Send every filter of the corpus.
+              -# For the hostile corpus, treat a success answer as the defect
+                 it would be.
+              -# For the benign corpus, treat a refusal as a defect.
+              -# Report one verdict per class of misbehaviour.
+
+              @par Expected Results:
+              - hostile: every one refused, because each either evaluates
+                something or names a credential field.
+              - benign: every one accepted, because these are the shapes the
+                user interface builds.
+              - random: answered one way or the other, never with a server
+                error.
+        -->
+        <run name="filter">
+            <script name="filter">
+                <objective>
+                    Sweep the listing filter guard.
+
+                    - The count of matches comes back before anything redacts
+                      anything, so a filter that can evaluate, or that can
+                      name a credential field, reads data the endpoint would
+                      never return as an item.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="side">
+                <value>hostile</value>
+                <value>benign</value>
+                <value>random</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-fuzz-protocol Protocol Sweep
+              @objective Send requests written by hand, below the level a
+                         client library works at.
+
+              @par Scenario:
+              -# Send each hand-written request: missing host, unknown
+                 version, absurd method, conflicting framing headers, broken
+                 chunking, malformed headers, two requests in one write.
+              -# Send an outsized header and a very long path.
+              -# Check the server is alive after each one.
+
+              @par Expected Results:
+              - Every request is either answered or refused by closing the
+                connection, none is answered with a server error, and the
+                server keeps running throughout.
+        -->
+        <run name="protocol">
+            <script name="protocol">
+                <objective>
+                    Sweep the protocol itself.
+
+                    - A server may refuse all of these; what it may not do is
+                      answer twice, hang, or fall over.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+
+        <!-- @page isabelle-fuzz-hang Unanswered Requests
+              @objective Check that a request the server cannot finish
+                         reading still gets an answer, and that holding a few
+                         of them open costs nobody else anything.
+
+              @par Scenario:
+              -# Send one request whose multipart body opens a part and never
+                 closes it, with the framing otherwise correct.
+              -# Hold a few dozen such requests open at once.
+              -# Check a plain request is still served while they hang.
+              -# Wait for the held requests to give up and check how many
+                 were answered.
+              -# Check the server is normal again afterwards.
+
+              @par Expected Results:
+              - Known issue. The handler reads the multipart stream field by
+                field; an unfinished part never yields and never ends, so the
+                request sits there for as long as the client is willing to
+                wait. Nothing on the server side cuts it short.
+        -->
+        <run name="hang">
+            <script name="hang">
+                <objective>
+                    Check requests the server never answers.
+
+                    - The body is complete for the transport and unfinished
+                      for the decoder above it, which is the gap where a
+                      request can be lost.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+    </session>
+</package>
