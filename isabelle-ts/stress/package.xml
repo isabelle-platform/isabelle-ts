@@ -1,0 +1,226 @@
+<?xml version="1.0" ?>
+<package version="1.0">
+    <description>Stress tests</description>
+
+    <!-- @page isabelle-stress Stress Tests
+          @objective Put the server under load and see which of its promises
+                     stop holding.
+
+          @par Test Groups:
+          - @ref isabelle-stress-parallel_load - the item endpoints under
+            sustained parallel load
+          - @ref isabelle-stress-session_churn - logins in bulk against an
+            account that keeps changing
+          - @ref isabelle-stress-connection_flood - connections opened and
+            left hanging
+          - @ref isabelle-stress-traffic - a real load generator, run on the
+            agent
+
+          @par Notes:
+          - Every test here carries the LONG_TERM requirement, so the default
+            run profile leaves them out. Run them with the stress
+            configuration, or with any profile that does not filter the
+            requirement out.
+          - The fleet size and the number of rounds come from
+            `TE_ISABELLE_STRESS_WORKERS` and `TE_ISABELLE_STRESS_ROUNDS`.
+          - Each test records what it measured through the MI log, so a run
+            can be compared against the one before it.
+    -->
+
+    <author mailto="maxim.menshikov@interpretica.io" />
+
+    <session track_conf="silent">
+        <!-- @page isabelle-stress-prologue Stress Group Prologue
+              @objective Start from a server that is up and a collection that
+                         is empty.
+
+              @par Scenario:
+              -# Wait until the server answers.
+              -# Empty the test collection.
+        -->
+        <prologue>
+            <script name="prologue">
+                <objective>
+                    Prepare stress group environment.
+
+                    @md
+                </objective>
+            </script>
+        </prologue>
+
+        <!-- @page isabelle-stress-epilogue Stress Group Epilogue
+              @objective Check the server outlived the load.
+
+              @par Scenario:
+              -# Issue one request and check it is answered.
+              -# Empty the test collection.
+        -->
+        <epilogue>
+            <script name="epilogue">
+                <objective>
+                    Finalize stress group environment.
+
+                    @md
+                </objective>
+            </script>
+        </epilogue>
+
+        <!-- @page isabelle-stress-parallel_load Parallel Load
+              @objective Check that the item endpoints keep their promises
+                         when many clients use them at once.
+
+              @par Scenario:
+              -# Empty the collection.
+              -# Run a fleet of workers, each creating an item, reading it
+                 back by the identifier it was given, and removing it.
+              -# Check every request was answered and none with a server
+                 error.
+              -# Check every read found the item its creator had written.
+              -# Check the collection is empty again.
+              -# Record throughput and creation latency.
+
+              @par Expected Results:
+              - Known issue. Identifiers come from a counter read outside the
+                lock that guards the write, so under load the same identifier
+                goes to several writers: a client reads back somebody else's
+                item, or nothing at all, and items outlive the removals that
+                confirmed them.
+        -->
+        <run name="parallel_load">
+            <script name="parallel_load">
+                <req id="LONG_TERM"/>
+                <objective>
+                    Drive the item endpoints from many clients at once.
+
+                    - The interesting answer is not how fast it is, but
+                      whether an identifier still means anything once it is
+                      handed out concurrently.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+
+        <!-- @page isabelle-stress-session_churn Session Churn
+              @objective Check that logins hold up in bulk and that a role
+                         change reaches the session that follows it.
+
+              @par Scenario:
+              -# Provision an account.
+              -# Run a fleet of workers logging in, reading the session and
+                 logging out in a loop.
+              -# Meanwhile grant and revoke the administrator role, checking
+                 after each change that a fresh login sees it.
+              -# Check no login was refused, unanswered, or answered as
+                 another account.
+              -# Record the login rate.
+
+              @par Expected Results:
+              - Correct credentials are always accepted, a session always
+                names the account that authenticated, and the account cache
+                never serves a role that has been revoked.
+        -->
+        <run name="session_churn">
+            <script name="session_churn">
+                <req id="LONG_TERM"/>
+                <objective>
+                    Log in in bulk against a moving target.
+
+                    - Accounts are read through a short-lived cache that a
+                      write is supposed to clear; changing a role while
+                      logins are in flight is how to find out whether it
+                      really does.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+
+        <!-- @page isabelle-stress-connection_flood Connection Flood
+              @objective Check that connections which never carry a request
+                         cannot take the server away from everybody else.
+
+              @par Test Parameters:
+              | Parameter | Values                          | Description       |
+              |===========|=================================|===================|
+              | mode      | idle / partial / slow_body      | How to abuse them |
+
+              @par Scenario:
+              -# Measure the response time with nothing going on.
+              -# Open a few hundred connections and leave them hanging, in
+                 the shape of this iteration.
+              -# Measure the response time while they are held, then again
+                 after holding them a while longer.
+              -# Close them and check the server recovers.
+              -# Record all three response times.
+
+              @par Expected Results:
+              - The server keeps answering throughout, inside the response
+                budget, and recovers once the connections are closed.
+        -->
+        <run name="connection_flood">
+            <script name="connection_flood">
+                <req id="LONG_TERM"/>
+                <objective>
+                    Hold connections open without using them.
+
+                    - Connections cost the server something whether or not a
+                      request ever arrives on them.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="mode">
+                <value>idle</value>
+                <value>partial</value>
+                <value>slow_body</value>
+            </arg>
+        </run>
+
+
+        <!-- @page isabelle-stress-traffic Generated Traffic
+              @objective Point a real load generator at the server, running on
+                         the agent, and check that nothing is refused or
+                         answered wrongly.
+
+              @par Test Parameters:
+              | Parameter | Values             | Description        |
+              |===========|====================|====================|
+              | target    | status / missing   | What to hammer     |
+
+              @par Scenario:
+              -# Bring up an RPC server and a job factory on the agent.
+              -# Run the generator there against the chosen endpoint.
+              -# Read the rate, the failure count, the non-2xx count and the
+                 mean time per request out of its output.
+              -# Record them, and check that nothing failed.
+              -# Check the server still answers afterwards.
+
+              @par Expected Results:
+              - status: every request answered, none failed, none non-2xx.
+              - missing: every request answered and counted as non-2xx,
+                because that is what the endpoint is; the point is that a
+                flood of misses costs no more than a flood of hits.
+        -->
+        <run name="traffic">
+            <script name="traffic">
+                <req id="LONG_TERM"/>
+                <objective>
+                    Generate real traffic from the agent.
+
+                    - The rate is recorded rather than judged: it depends on
+                      the machine. What is judged is that nothing was
+                      refused and nothing answered with the wrong status.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="target">
+                <value>status</value>
+                <value>missing</value>
+            </arg>
+        </run>
+    </session>
+</package>
