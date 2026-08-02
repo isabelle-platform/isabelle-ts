@@ -1,0 +1,352 @@
+<?xml version="1.0" ?>
+<package version="1.0">
+    <description>Smoke tests</description>
+
+    <!-- @page isabelle-smoke Smoke Tests
+          @objective Check that the server is up, that it refuses
+                     unauthenticated access to protected endpoints, and that
+                     it answers with the CORS headers its configuration
+                     implies.
+
+          @par Test Groups:
+          - @ref isabelle-smoke-availability - the server answers, and answers
+            unknown paths with 404
+          - @ref isabelle-smoke-unauthorized - protected endpoints reject
+            anonymous callers
+          - @ref isabelle-smoke-cors - only configured origins get CORS
+            headers
+          - @ref isabelle-smoke-preflight - the OPTIONS request that precedes
+            a cross-origin write
+    -->
+
+    <author mailto="maxim.menshikov@interpretica.io" />
+
+    <session track_conf="silent">
+        <!-- @page isabelle-smoke-prologue Smoke Group Prologue
+              @objective Prepare the smoke group environment.
+
+              @par Scenario:
+              -# Wait until the server answers.
+        -->
+        <prologue>
+            <script name="prologue">
+                <objective>
+                    Prepare smoke group environment.
+
+                    - Waits for the server so that a slow start is reported
+                      once, here, instead of as a failure of the first test.
+
+                    @md
+                </objective>
+            </script>
+        </prologue>
+
+        <!-- @page isabelle-smoke-epilogue Smoke Group Epilogue
+              @objective Finalize the smoke group environment.
+
+              @par Scenario:
+              -# No cleanup actions are required: the group creates no data.
+        -->
+        <epilogue>
+            <script name="epilogue">
+                <objective>
+                    Finalize smoke group environment.
+
+                    - No cleanup is required; the group only reads.
+
+                    @md
+                </objective>
+            </script>
+        </epilogue>
+
+        <!-- @page isabelle-smoke-availability Server Availability
+              @objective Check that the server answers requests and reports
+                         unknown paths as missing.
+
+              @par Test Parameters:
+              | Parameter | Values                     | Description            |
+              |===========|============================|========================|
+              | probe     | is_logged_in / unknown_path| What to request        |
+
+              @par Scenario:
+              -# Parse the probe parameter.
+              -# Issue the corresponding unauthenticated request.
+              -# Check the status code, and for `is_logged_in` also that the
+                 answer carries the site description and no logged-in user.
+
+              @par Expected Results:
+              - probe=is_logged_in: 200 with an empty `username`.
+              - probe=unknown_path: 404.
+        -->
+        <run name="availability">
+            <script name="availability">
+                <objective>
+                    Check that the server under test is reachable.
+
+                    - `is_logged_in`: the unauthenticated status endpoint
+                      answers 200 and reports no user.
+                    - `unknown_path`: a path no route matches answers 404,
+                      which also proves the request reached the router rather
+                      than a proxy in between.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="probe">
+                <value>is_logged_in</value>
+                <value>unknown_path</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-smoke-unauthorized Unauthenticated Access
+              @objective Check that protected endpoints reject a caller
+                         without a session.
+
+              @par Test Parameters:
+              | Parameter | Values                                                            | Description        |
+              |===========|===================================================================|====================|
+              | endpoint  | itm_list / itm_edit / itm_del / setting_list / setting_edit / secret_list | Endpoint to call |
+
+              @par Scenario:
+              -# Parse the endpoint parameter.
+              -# Issue the request with no cookie at all.
+              -# Check that the server answers 401 and returns no payload
+                 that could describe stored data.
+
+              @par Expected Results:
+              - Every endpoint answers 401 Unauthorized.
+        -->
+        <run name="unauthorized">
+            <script name="unauthorized">
+                <objective>
+                    Check that protected endpoints require a session.
+
+                    - Covers both read and write endpoints across items,
+                      settings and secrets.
+                    - The check is the status code: anything other than 401
+                      means an anonymous caller reached the handler.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="endpoint">
+                <value>itm_list</value>
+                <value>itm_edit</value>
+                <value>itm_del</value>
+                <value>setting_list</value>
+                <value>setting_edit</value>
+                <value>secret_list</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-smoke-cors Cross-Origin Headers
+              @objective Check that CORS headers are emitted for configured
+                         origins only.
+
+              @par Test Parameters:
+              | Parameter | Values                    | Description                      |
+              |===========|===========================|==================================|
+              | origin    | allowed / extra / denied  | Which origin the request claims  |
+
+              @par Scenario:
+              -# Parse the origin parameter and pick the matching origin.
+              -# Issue a GET with that `Origin` header.
+              -# Check whether `Access-Control-Allow-Origin` is present and
+                 names the requested origin.
+
+              @par Expected Results:
+              - origin=allowed: the origin derived from the public URL option is echoed.
+              - origin=extra: the origin passed via the extra CORS origin option is echoed.
+              - origin=denied: no `Access-Control-Allow-Origin` header, so a
+                browser drops the answer.
+        -->
+        <run name="cors">
+            <script name="cors">
+                <objective>
+                    Check the CORS allowlist.
+
+                    - An origin that is not configured must get no CORS
+                      headers; the request itself still succeeds, because the
+                      server does not block on an origin mismatch.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="origin">
+                <value>allowed</value>
+                <value>extra</value>
+                <value>denied</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-smoke-preflight CORS Preflight
+              @objective Check the OPTIONS request a browser sends before a
+                         cross-origin write.
+
+              @par Test Parameters:
+              | Parameter | Values           | Description                     |
+              |===========|==================|=================================|
+              | origin    | allowed / denied | Origin the preflight claims     |
+
+              @par Scenario:
+              -# Parse the origin parameter and pick the matching origin.
+              -# Send an OPTIONS request announcing a POST with a JSON body.
+              -# For a configured origin, check the answer names the origin,
+                 allows the method, allows the header and allows credentials.
+              -# For an unconfigured origin, check the preflight is refused
+                 and carries no CORS headers.
+
+              @par Expected Results:
+              - origin=allowed: 200 with the full set of CORS headers.
+              - origin=denied: the preflight is rejected outright, so the
+                browser never sends the write.
+        -->
+        <run name="preflight">
+            <script name="preflight">
+                <objective>
+                    Check the CORS preflight.
+
+                    - A write that carries JSON is never sent without a
+                      preflight, so an allowlist that works for simple
+                      requests but not for preflight breaks every write from
+                      the browser.
+                    - Credentials matter here too: without them the browser
+                      would send the write without the session cookie.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="origin">
+                <value>allowed</value>
+                <value>denied</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-smoke-methods Unregistered Methods
+              @objective Check what a route does with a method it was not
+                         registered for.
+
+              @par Test Parameters:
+              | Parameter | Values                                            | Description        |
+              |===========|===================================================|====================|
+              | probe     | get_on_post / post_on_get / head_on_get / delete   | Method and route   |
+
+              @par Scenario:
+              -# Parse the probe parameter and pick the method and route.
+              -# Issue the request.
+              -# Check the route did not act on it.
+              -# Check the server is unharmed.
+
+              @par Expected Results:
+              - No combination is answered with 200; the router reports the
+                route as missing. HEAD is included because proxies and link
+                checkers issue it on their own.
+        -->
+        <run name="methods">
+            <script name="methods">
+                <objective>
+                    Check method handling on the routes.
+
+                    - A route answering a method it was not registered for
+                      would be acting on a request nobody meant to make.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="probe">
+                <value>get_on_post</value>
+                <value>post_on_get</value>
+                <value>head_on_get</value>
+                <value>delete</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-smoke-payload_limit Payload Limit
+              @objective Check the guard on how large a request body may be.
+
+              @par Test Parameters:
+              | Parameter | Values                          | Description       |
+              |===========|=================================|===================|
+              | body      | under / json_over / form_over   | Body to send      |
+
+              @par Scenario:
+              -# Parse the body parameter and read the configured limit.
+              -# Build a body inside or past that limit.
+              -# Send it as a JSON body or as a multipart item.
+              -# Check the answer, and that the server still answers at all.
+
+              @par Expected Results:
+              - under: accepted.
+              - json_over: refused with 413.
+              - form_over: known issue. The limit is carried by the payload
+                configuration, which the JSON extractor consults and the
+                multipart reader does not, so the shape used by the endpoints
+                that accept uploads is not covered by it.
+        -->
+        <run name="payload_limit">
+            <script name="payload_limit">
+                <objective>
+                    Check the maximum body size the server accepts.
+
+                    - The limit is set on the command line; the suite lowers
+                      it so the check costs a few megabytes rather than a
+                      gigabyte.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="body">
+                <value>under</value>
+                <value>json_over</value>
+                <value>form_over</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-smoke-system_update System Update Endpoint
+              @objective Check who may ask the server to run its update
+                         command, and what happens when none is configured.
+
+              @par Test Parameters:
+              | Parameter | Values                       | Description      |
+              |===========|==============================|==================|
+              | caller    | anonymous / user / admin     | Who calls        |
+
+              @par Scenario:
+              -# Parse the caller parameter and log in accordingly.
+              -# Post to the update endpoint.
+              -# Check the status matches what the role allows.
+              -# For the administrator, check an unconfigured update is
+                 reported rather than attempted, and the server survives.
+
+              @par Expected Results:
+              - anonymous: 401. user: 403.
+              - admin: 200 carrying a refusal, because the suite starts the
+                server without an update command.
+        -->
+        <run name="system_update">
+            <script name="system_update">
+                <objective>
+                    Check the update endpoint.
+
+                    - This is the only path where an HTTP request reaches the
+                      shell, so both the role check in front of it and its
+                      behaviour when unconfigured are worth pinning.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="caller">
+                <value>anonymous</value>
+                <value>user</value>
+                <value>admin</value>
+            </arg>
+        </run>
+    </session>
+</package>
