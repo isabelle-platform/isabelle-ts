@@ -1,0 +1,215 @@
+<?xml version="1.0" ?>
+<package version="1.0">
+    <description>Transport level tests</description>
+
+    <!-- @page isabelle-net Transport Tests
+          @objective Drive the server's connections from a Test Agent, at the
+                     level below the request.
+
+          @par Test Groups:
+          - @ref isabelle-net-handshake - a request written by the agent
+          - @ref isabelle-net-slowloris - connections that send a request
+            slower than any client would
+          - @ref isabelle-net-slow_read - connections that ask for an answer
+            and then refuse to read it
+          - @ref isabelle-net-abort_storm - connections aborted mid-request,
+            over and over
+
+          @par Notes:
+          - These tests use a Test Agent, so every socket is one the test
+            owns: it decides when a byte goes out, how large the receive
+            buffer is, and whether the connection ends with a close or with
+            a reset. That is not something a client library will do on
+            request.
+          - Everything but the handshake carries the LONG_TERM requirement,
+            so the default profile leaves it out.
+    -->
+
+    <author mailto="maxim.menshikov@interpretica.io" />
+
+    <session track_conf="silent">
+        <!-- @page isabelle-net-prologue Transport Group Prologue
+              @objective Check the agent and the server are both up.
+
+              @par Scenario:
+              -# Wait until the server answers.
+              -# Bring up an RPC server on the agent.
+        -->
+        <prologue>
+            <script name="prologue">
+                <objective>
+                    Prepare transport group environment.
+
+                    @md
+                </objective>
+            </script>
+        </prologue>
+
+        <!-- @page isabelle-net-epilogue Transport Group Epilogue
+              @objective Check the server outlived the group.
+
+              @par Scenario:
+              -# Issue one request and check it is answered.
+        -->
+        <epilogue>
+            <script name="epilogue">
+                <objective>
+                    Finalize transport group environment.
+
+                    @md
+                </objective>
+            </script>
+        </epilogue>
+
+        <!-- @page isabelle-net-handshake Agent-Driven Request
+              @objective Check that a request written by the agent is served,
+                         however it is split across writes.
+
+              @par Test Parameters:
+              | Parameter | Values            | Description            |
+              |===========|===================|========================|
+              | shape     | whole / dribble   | How the request is written |
+
+              @par Scenario:
+              -# Open a connection from the agent to the server.
+              -# Write the request, either in one go or one byte per write.
+              -# Read the answer and check it is a 200.
+
+              @par Expected Results:
+              - Both shapes are served: a request split into single-byte
+                segments is one the server has to reassemble, and a client
+                behind a bad link produces it by accident.
+        -->
+        <run name="handshake">
+            <script name="handshake">
+                <objective>
+                    Drive one request from the agent.
+
+                    - Also the check that the agent path works at all, which
+                      is why it stays in the default profile.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="shape">
+                <value>whole</value>
+                <value>dribble</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-net-slowloris Slow Request
+              @objective Check what connections that send their request very
+                         slowly cost everybody else.
+
+              @par Test Parameters:
+              | Parameter | Values            | Description             |
+              |===========|===================|=========================|
+              | part      | headers / body    | Which part is dribbled  |
+
+              @par Scenario:
+              -# Open a few hundred connections from the agent.
+              -# Send an opening fragment on each, then one byte every few
+                 seconds.
+              -# Measure how long a plain request takes while that goes on.
+              -# Count how many of the slow connections the server closed on
+                 its own.
+
+              @par Expected Results:
+              - The server keeps serving other clients, and does not keep the
+                slow connections open indefinitely.
+        -->
+        <run name="slowloris">
+            <script name="slowloris">
+                <req id="LONG_TERM"/>
+                <objective>
+                    Send requests slower than any client would.
+
+                    - The cost of a connection that is not finished is paid
+                      by the server for as long as it is willing to wait.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="part">
+                <value>headers</value>
+                <value>body</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-net-slow_read Slow Reader
+              @objective Check what a client that asks for an answer and then
+                         refuses to read it costs the server.
+
+              @par Scenario:
+              -# Fill the collection so that a listing is worth several
+                 kilobytes.
+              -# Open connections from the agent with a tiny receive buffer,
+                 send a complete listing request on each, and never read the
+                 answer.
+              -# Measure how long a plain request takes while that goes on.
+              -# Close the connections and check the server recovers.
+
+              @par Expected Results:
+              - The server keeps serving other clients while the answers it
+                cannot deliver pile up, and recovers once the readers go
+                away.
+        -->
+        <run name="slow_read">
+            <script name="slow_read">
+                <req id="LONG_TERM"/>
+                <objective>
+                    Ask for answers and refuse to read them.
+
+                    - The server has to hold every answer it cannot deliver,
+                      which is memory a client can claim without sending
+                      anything more than a request.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+
+        <!-- @page isabelle-net-abort_storm Aborted Connections
+              @objective Check that connections aborted mid-request, in bulk,
+                         leave the server unharmed.
+
+              @par Test Parameters:
+              | Parameter | Values                                    | Description        |
+              |===========|===========================================|====================|
+              | phase     | before_request / mid_request / after_request | When to abort    |
+
+              @par Scenario:
+              -# In a loop: connect, write part of a request, and abort the
+                 connection with a reset rather than a close.
+              -# Check the server is still answering every so often.
+              -# Measure how long a plain request takes afterwards.
+
+              @par Expected Results:
+              - The server survives, keeps answering, and does not slow down:
+                an abort is what every impatient client does, and it must not
+                cost anything permanent.
+        -->
+        <run name="abort_storm">
+            <script name="abort_storm">
+                <req id="LONG_TERM"/>
+                <objective>
+                    Abort connections in bulk.
+
+                    - A reset in the middle of a request is the rudest thing
+                      a client can do at the transport level, and the most
+                      ordinary one.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="phase">
+                <value>before_request</value>
+                <value>mid_request</value>
+                <value>after_request</value>
+            </arg>
+        </run>
+    </session>
+</package>
