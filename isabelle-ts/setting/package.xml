@@ -1,0 +1,256 @@
+<?xml version="1.0" ?>
+<package version="1.0">
+    <description>Settings and secrets tests</description>
+
+    <!-- @page isabelle-setting Settings and Secrets Tests
+          @objective Check the settings endpoints and the encrypted secret
+                     store, including the role check in front of both.
+
+          @par Test Groups:
+          - @ref isabelle-setting-settings - reading and writing site settings
+          - @ref isabelle-setting-secrets - the encrypted secret store
+          - @ref isabelle-setting-secret_roundtrip - editing an item whose
+            secret cannot be read
+
+          @par Notes:
+          - Both tests run twice, once as the administrator and once as a
+            regular user, because "who may call this" is as much part of the
+            contract as what the call returns.
+    -->
+
+    <author mailto="maxim.menshikov@interpretica.io" />
+
+    <session track_conf="silent">
+        <!-- @page isabelle-setting-prologue Settings Group Prologue
+              @objective Prepare the settings group environment.
+
+              @par Scenario:
+              -# Wait until the server answers.
+              -# Log in as the administrator and read the settings once, to
+                 confirm the endpoint is usable at all.
+        -->
+        <prologue>
+            <script name="prologue">
+                <objective>
+                    Prepare settings group environment.
+
+                    @md
+                </objective>
+            </script>
+        </prologue>
+
+        <!-- @page isabelle-setting-epilogue Settings Group Epilogue
+              @objective Leave the site settings as the tests found them.
+
+              @par Scenario:
+              -# Log in as the administrator.
+              -# Clear the site name the tests may have written.
+        -->
+        <epilogue>
+            <script name="epilogue">
+                <objective>
+                    Finalize settings group environment.
+
+                    - Clearing the site name puts the server back on the
+                      default from `internals.js`, which is what an unwritten
+                      settings object means.
+
+                    @md
+                </objective>
+            </script>
+        </epilogue>
+
+        <!-- @page isabelle-setting-settings Site Settings
+              @objective Check reading and writing site settings and who may
+                         do it.
+
+              @par Test Parameters:
+              | Parameter | Values        | Description                |
+              |===========|===============|============================|
+              | role      | admin / user  | Which account makes the call |
+
+              @par Scenario:
+              -# Parse the role parameter and log in as that account.
+              -# Read the settings.
+              -# Write a new site name.
+              -# Read the settings back and check the new name is there.
+              -# Check that the unauthenticated status endpoint reports the
+                 new name too, which is where the UI takes it from.
+              -# Clear the site name again.
+
+              @par Expected Results:
+              - role=admin: every step succeeds and the new name reaches the
+                status endpoint.
+              - role=user: reading and writing are both refused with 403, and
+                the settings stay untouched.
+        -->
+        <run name="settings">
+            <script name="settings">
+                <objective>
+                    Check the settings endpoints.
+
+                    - Settings are readable only by administrators, not only
+                      writable by them: the object carries site configuration
+                      a regular user has no business enumerating.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="role">
+                <value>admin</value>
+                <value>user</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-setting-secrets Secret Store
+              @objective Check the encrypted secret store and who may reach
+                         it.
+
+              @par Test Parameters:
+              | Parameter | Values        | Description                  |
+              |===========|===============|==============================|
+              | role      | admin / user  | Which account makes the call |
+
+              @par Scenario:
+              -# Parse the role parameter and log in as that account.
+              -# Store a secret.
+              -# List the secrets and check the new one is named there.
+              -# Read it back and check the value is masked.
+              -# Delete it and check it disappears from the listing.
+
+              @par Expected Results:
+              - role=admin: the secret round-trips, and the read never
+                returns the stored value in clear.
+              - role=user: every call is refused with 403.
+        -->
+        <run name="secrets">
+            <script name="secrets">
+                <objective>
+                    Check the encrypted secret store.
+
+                    - A client that may write a secret still may not read it
+                      back: values whose key starts with `secret` come back
+                      masked, which is what lets a UI round-trip an item it
+                      cannot decrypt.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="role">
+                <value>admin</value>
+                <value>user</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-setting-secret_roundtrip Masked Secret Round Trip
+              @objective Check that a client can edit an item whose secret
+                         fields it is not allowed to read.
+
+              @par Scenario:
+              -# Store a secret with one hidden and one ordinary field.
+              -# Read it back and confirm the value is not in the answer.
+              -# Send the masked item back with the ordinary field changed.
+              -# Read it again: the ordinary field must have changed and the
+                 hidden one must still be there, still masked.
+              -# Check a second secret cannot claim the same name.
+              -# Check reading an identifier nobody holds reports it missing.
+              -# Delete the secret.
+
+              @par Expected Results:
+              - The placeholder is understood as "keep what you have", so a
+                client that cannot read a secret can still edit its item
+                without destroying it.
+        -->
+        <run name="secret_roundtrip">
+            <script name="secret_roundtrip">
+                <objective>
+                    Check the masked round trip of the secret store.
+
+                    - This is how a UI edits a secret it cannot decrypt: it
+                      gets the item with the value masked and sends the whole
+                      thing back. Storing the placeholder verbatim would
+                      quietly destroy the secret.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+
+        <!-- @page isabelle-setting-secret_fields Secret Field Masking
+              @objective Check which fields of a stored secret come back
+                         masked.
+
+              @par Test Parameters:
+              | Parameter | Values                  | Description            |
+              |===========|=========================|========================|
+              | field     | prefixed / credential   | Field name to store under |
+
+              @par Scenario:
+              -# Parse the field parameter and pick the field name.
+              -# Store a secret carrying a value under that name.
+              -# Read it back and check the value did not come with it.
+              -# Delete the secret.
+
+              @par Expected Results:
+              - prefixed: the value comes back as a placeholder.
+              - credential: known issue. Masking is decided by a name prefix,
+                so a value stored as `password`, `api_key` or `token` is
+                handed back in clear to every administrator session,
+                including one riding a stolen cookie.
+        -->
+        <run name="secret_fields">
+            <script name="secret_fields">
+                <objective>
+                    Check the masking rule of the secret store.
+
+                    - Everything in the store is a secret by construction, so
+                      the question is what happens to a field whose name does
+                      not follow the naming rule.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="field">
+                <value>prefixed</value>
+                <value>credential</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-setting-replacement Settings Write Semantics
+              @objective Check what a settings write does to the settings it
+                         does not mention, and what of the settings object
+                         reaches an unauthenticated caller.
+
+              @par Scenario:
+              -# Write two settings at once and check both were stored.
+              -# Check the unauthenticated status endpoint reports the public
+                 one and not the private one.
+              -# Write only one of the two again.
+              -# Check what happened to the other.
+              -# Clear the settings.
+
+              @par Expected Results:
+              - Only the handful of settings the status endpoint is meant to
+                serve reach an unauthenticated caller.
+              - A settings write replaces the whole object, so the setting
+                that was not mentioned is gone. The behaviour is pinned here
+                because the shape of the endpoint invites a client to send
+                one field and lose the rest.
+        -->
+        <run name="replacement">
+            <script name="replacement">
+                <objective>
+                    Check the semantics of a settings write.
+
+                    - Merge or replacement decides what a client that sends
+                      one field does to all the others.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+    </session>
+</package>
