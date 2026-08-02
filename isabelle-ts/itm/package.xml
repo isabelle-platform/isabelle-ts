@@ -1,0 +1,464 @@
+<?xml version="1.0" ?>
+<package version="1.0">
+    <description>Item storage tests</description>
+
+    <!-- @page isabelle-itm Item Storage Tests
+          @objective Check the item endpoints: creation, editing with and
+                     without merge, listing with pagination, removal, and the
+                     guard in front of client-supplied list filters.
+
+          @par Test Groups:
+          - @ref isabelle-itm-crud - create, read, edit, delete
+          - @ref isabelle-itm-list_query - pagination and identifier ranges
+          - @ref isabelle-itm-filter_guard - which filters the listing accepts
+          - @ref isabelle-itm-id_spoofing - the identifier inside the item
+            body
+          - @ref isabelle-itm-malformed_query - query strings that cannot
+            be parsed
+          - @ref isabelle-itm-concurrency - identifiers under concurrent
+            creation
+
+          @par Notes:
+          - All tests work in the collection named by
+            `TE_ISABELLE_COLLECTION`, which the group prologue empties first.
+    -->
+
+    <author mailto="maxim.menshikov@interpretica.io" />
+
+    <session track_conf="silent">
+        <!-- @page isabelle-itm-prologue Item Group Prologue
+              @objective Start the group from a known, empty collection.
+
+              @par Scenario:
+              -# Wait until the server answers.
+              -# Log in as the administrator.
+              -# Remove every item left in the test collection.
+        -->
+        <prologue>
+            <script name="prologue">
+                <objective>
+                    Prepare item group environment.
+
+                    - Empties the test collection, so a test that counts
+                      items counts only its own.
+
+                    @md
+                </objective>
+            </script>
+        </prologue>
+
+        <!-- @page isabelle-itm-epilogue Item Group Epilogue
+              @objective Leave the test collection empty.
+
+              @par Scenario:
+              -# Log in as the administrator.
+              -# Remove every item still in the test collection.
+        -->
+        <epilogue>
+            <script name="epilogue">
+                <objective>
+                    Finalize item group environment.
+
+                    - Removes whatever a failed test left behind, so the next
+                      run starts clean even without re-seeding.
+
+                    @md
+                </objective>
+            </script>
+        </epilogue>
+
+        <!-- @page isabelle-itm-crud Item Lifecycle
+              @objective Check creation, reading, editing and removal of an
+                         item, in both merge modes.
+
+              @par Test Parameters:
+              | Parameter | Values        | Description                        |
+              |===========|===============|====================================|
+              | merge     | TRUE / FALSE  | Whether the edit merges or replaces |
+
+              @par Scenario:
+              -# Log in as the administrator.
+              -# Create an item carrying two fields.
+              -# Read it back and check both fields.
+              -# Edit it, sending only one of the fields, with the merge flag
+                 of this iteration.
+              -# Read it back and check what survived the edit.
+              -# Delete the item.
+              -# Read it again and check it is gone.
+
+              @par Expected Results:
+              - merge=TRUE: the field that was not sent is still there.
+              - merge=FALSE: the item is replaced, so that field is gone.
+        -->
+        <run name="crud">
+            <script name="crud">
+                <objective>
+                    Check the item lifecycle end to end.
+
+                    - The merge flag is the difference between a partial
+                      update and a replacement; both are part of the API and
+                      both are checked here.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="merge">
+                <value>TRUE</value>
+                <value>FALSE</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-itm-list_query Listing Queries
+              @objective Check that the listing endpoint honours pagination
+                         and identifier ranges.
+
+              @par Test Parameters:
+              | Parameter | Values                            | Description        |
+              |===========|===================================|====================|
+              | mode      | all / limit / skip / id_range     | Query to issue     |
+
+              @par Scenario:
+              -# Log in as the administrator.
+              -# Create five items with predictable names.
+              -# Issue the query of this iteration.
+              -# Check how many items came back and that the total count
+                 still describes the whole collection.
+              -# Delete the five items.
+
+              @par Expected Results:
+              - all: five items, total count five.
+              - limit: two items, total count still five.
+              - skip: the remaining two items after skipping three.
+              - id_range: the three items inside the requested range.
+        -->
+        <run name="list_query">
+            <script name="list_query">
+                <objective>
+                    Check pagination of the listing endpoint.
+
+                    - `total_count` describes the whole query, not the page,
+                      which is what a paginating client needs.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="mode">
+                <value>all</value>
+                <value>limit</value>
+                <value>skip</value>
+                <value>id_range</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-itm-filter_guard Listing Filter Guard
+              @objective Check which client-supplied filters and sort keys the
+                         listing endpoint accepts.
+
+              @par Test Parameters:
+              | Parameter | Values                                                  | Description       |
+              |===========|=========================================================|===================|
+              | filter    | allowed / regex / credential_field / bad_sort_key / deep | Query to issue   |
+
+              @par Scenario:
+              -# Log in as the administrator.
+              -# Create two items that differ in one field.
+              -# Issue a listing with the filter or sort key of this
+                 iteration.
+              -# Check the status code, and for the accepted filter also that
+                 it selected exactly one item.
+              -# Delete the two items.
+
+              @par Expected Results:
+              - allowed: 200, one item selected.
+              - regex, credential_field, bad_sort_key, deep: 400, because a
+                filter that can evaluate a pattern, name a credential field,
+                or nest without bound turns the listing endpoint into a query
+                oracle over data the caller may not read.
+        -->
+        <run name="filter_guard">
+            <script name="filter_guard">
+                <objective>
+                    Check the guard on client-supplied filters.
+
+                    - The response of a listing leaks through `total_count`,
+                      which is counted before any filtering hook redacts the
+                      items, so the query shape itself has to be restricted.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="filter">
+                <value>allowed</value>
+                <value>regex</value>
+                <value>credential_field</value>
+                <value>bad_sort_key</value>
+                <value>deep</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-itm-id_spoofing Identifier Spoofing
+              @objective Check that the identifier inside the item body does
+                         not decide which item is written.
+
+              @par Test Parameters:
+              | Parameter | Values          | Description                    |
+              |===========|=================|================================|
+              | mode      | create / edit   | Where the spoofed id is placed |
+
+              @par Scenario:
+              -# Create a victim item and a decoy item.
+              -# Send a write whose body carries the victim's identifier:
+                 as a creation, or as an edit addressed at the decoy.
+              -# Check the write landed where the query string said.
+              -# Check the victim is unchanged.
+              -# Delete the items.
+
+              @par Expected Results:
+              - create: a new item is created, the victim is untouched.
+              - edit: the decoy takes the change, the victim is untouched.
+        -->
+        <run name="id_spoofing">
+            <script name="id_spoofing">
+                <objective>
+                    Check that the item body cannot redirect a write.
+
+                    - The body is client input parsed as an item, and items
+                      carry an identifier field; if that field were honoured,
+                      any caller allowed to create one item could overwrite
+                      any other.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="mode">
+                <value>create</value>
+                <value>edit</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-itm-malformed_query Malformed Query Strings
+              @objective Check that a query string the endpoint cannot parse
+                         produces an answer rather than a dropped connection.
+
+              @par Test Parameters:
+              | Parameter | Values                                                                  | Description       |
+              |===========|=========================================================================|===================|
+              | query     | list_id / list_limit / no_collection / unknown_coll / edit_id / del_id   | Request to send   |
+
+              @par Scenario:
+              -# Parse the query parameter and send the corresponding
+                 request as the administrator.
+              -# Check the server still answers an unrelated request.
+              -# Check the malformed request itself got an answer, and that
+                 the answer is a refusal.
+
+              @par Expected Results:
+              - list_id, list_limit, no_collection, unknown_coll: 400.
+              - edit_id, del_id: known issue. These endpoints parse the query
+                string with an unwrap, so a non-numeric identifier panics the
+                handler and the client is left with a closed connection and
+                no status at all. The server itself survives.
+        -->
+        <run name="malformed_query">
+            <script name="malformed_query">
+                <objective>
+                    Check the item endpoints against unparseable queries.
+
+                    - Every value here is something a client can type by
+                      hand, so none of them may cost the caller its answer.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="query">
+                <value>list_id</value>
+                <value>list_limit</value>
+                <value>no_collection</value>
+                <value>unknown_coll</value>
+                <value>edit_id</value>
+                <value>del_id</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-itm-concurrency Concurrent Creation
+              @objective Check that items created at the same moment are
+                         given identifiers of their own.
+
+              @par Scenario:
+              -# Empty the test collection.
+              -# Create items from sixteen connections at once.
+              -# Check every creation reported success.
+              -# Check no two creations were given the same identifier.
+              -# Check the collection holds exactly as many items as were
+                 created.
+              -# Empty the collection again.
+
+              @par Expected Results:
+              - Known issue: identifiers are allocated from a counter that is
+                read and written outside the lock protecting the write, so
+                creations that overlap are handed the same identifier and
+                overwrite each other. The iteration fails, and the count in
+                the log says how many items were lost.
+        -->
+        <run name="concurrency">
+            <script name="concurrency">
+                <objective>
+                    Check identifier allocation under concurrent writes.
+
+                    - An identifier returned to a client is a promise that an
+                      item exists under it; two clients holding the same
+                      promise means one of their items is already gone.
+                    - The reproduction is probabilistic by nature, but with
+                      sixteen writers the overlap is reliable.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+
+        <!-- @page isabelle-itm-data_fidelity Storage Fidelity
+              @objective Check that what comes out of the store is what went
+                         into it.
+
+              @par Test Parameters:
+              | Parameter | Values                                                         | Description   |
+              |===========|================================================================|===============|
+              | kind      | u64_extremes / unicode / dotted_keys / long_string / typed_maps | Value to store |
+
+              @par Scenario:
+              -# Parse the kind parameter and build an item carrying values
+                 of that shape.
+              -# Store it, read it back, and compare field by field.
+              -# Delete it.
+
+              @par Expected Results:
+              - u64_extremes: 2^53+1 and 2^64-2 survive exactly, so nothing
+                on the path rounds through a float.
+              - unicode: non-ASCII text, quotes, backslashes, newlines and
+                tabs come back unchanged.
+              - dotted_keys: a field name containing the path separator of
+                the filter language is stored under that name.
+              - long_string: a value of a hundred thousand characters is
+                neither truncated nor altered.
+              - typed_maps: booleans, integers and nested maps all survive.
+        -->
+        <run name="data_fidelity">
+            <script name="data_fidelity">
+                <objective>
+                    Check what survives a trip through the store.
+
+                    - Every conversion between the API representation and the
+                      database one is a chance to lose precision, mangle an
+                      encoding or drop a field.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="kind">
+                <value>u64_extremes</value>
+                <value>unicode</value>
+                <value>dotted_keys</value>
+                <value>long_string</value>
+                <value>typed_maps</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-itm-list_ids Listing By Identifier List
+              @objective Check the listing path where the caller names the
+                         items it wants.
+
+              @par Test Parameters:
+              | Parameter | Values                                     | Description       |
+              |===========|============================================|===================|
+              | mode      | subset / missing / paged / indexed / bad_value | List to send   |
+
+              @par Scenario:
+              -# Create four items.
+              -# Name some of them in the query, in the shape of this
+                 iteration.
+              -# Check the page and the total count.
+              -# Delete the items.
+
+              @par Expected Results:
+              - subset: exactly the two named items.
+              - missing: the one that exists, and a count that says one.
+              - paged: one item of the three named, with the count still
+                describing all three.
+              - indexed: the indexed spelling of the same list selects the
+                same items as the repeated one, so a client library that
+                writes one form is not quietly served an empty page.
+              - bad_value: a list holding something that is not a number is
+                refused with 400.
+        -->
+        <run name="list_ids">
+            <script name="list_ids">
+                <objective>
+                    Check listing by identifier list.
+
+                    - This is a separate code path from the range and filter
+                      queries, with its own counting and pagination.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="mode">
+                <value>subset</value>
+                <value>missing</value>
+                <value>paged</value>
+                <value>indexed</value>
+                <value>bad_value</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-itm-list_edges Listing Boundaries
+              @objective Check listing queries at their boundaries.
+
+              @par Test Parameters:
+              | Parameter | Values                                              | Description   |
+              |===========|=====================================================|===============|
+              | mode      | limit_zero / skip_past_end / no_match / or_filter    | Query to send |
+
+              @par Scenario:
+              -# Empty the collection and create four items.
+              -# Issue the query of this iteration.
+              -# Check the size of the page and the total count.
+              -# Delete the items.
+
+              @par Expected Results:
+              - skip_past_end: an empty page, with the count unchanged.
+              - no_match: nothing, and a count of zero.
+              - or_filter: the two items either branch selects.
+              - limit_zero: known issue. A page limited to zero items is what
+                a client asks for when it only wants the count; the limit
+                reaches the database as it stands, where zero means no limit,
+                so the whole collection comes back instead.
+        -->
+        <run name="list_edges">
+            <script name="list_edges">
+                <objective>
+                    Check the boundaries of the listing queries.
+
+                    - An empty page, a page past the end and a filter that
+                      matches nothing are all things a paginating client
+                      produces without anybody meaning to.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="mode">
+                <value>limit_zero</value>
+                <value>skip_past_end</value>
+                <value>no_match</value>
+                <value>or_filter</value>
+            </arg>
+        </run>
+    </session>
+</package>
