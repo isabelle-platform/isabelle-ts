@@ -1,0 +1,1 @@
+{"id":2,"strs":{"name":"TS User","login":"tsuser","email":"tsuser@isabelle.test","password":"$argon2id$v=19$m=19456,t=2,p=1$jV8LZZZZZ8ApSqpyWt83nw$sUkMEgcm/PLveA8CfxWGN9J0tAvwlFxANep89dbwD1g"},"strstrs":{},"strids":{},"bools":{"role_is_active":true},"u64s":{},"ids":{}}
