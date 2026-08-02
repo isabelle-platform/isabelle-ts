@@ -1,0 +1,158 @@
+<?xml version="1.0" ?>
+<package version="1.0">
+    <description>Isabelle Core Test Suite</description>
+
+    <!-- @page isabelle-ts Isabelle Core Test Suite
+          @objective Verify the HTTP API of Isabelle Core against a running
+                     server backed by MongoDB.
+
+          @par Test Groups:
+          - @ref isabelle-smoke - Reachability, unauthenticated access and CORS
+          - @ref isabelle-auth - Login, session state and one-time passwords
+          - @ref isabelle-itm - Item storage: creation, editing, listing, removal
+          - @ref isabelle-setting - Settings and the encrypted secret store
+          - @ref isabelle-fuzz - Adversarial sweeps over parameters, bodies,
+            filters and the protocol itself
+          - @ref isabelle-net - Transport-level abuse driven from a Test
+            Agent: slow requests, slow readers, aborted connections
+          - @ref isabelle-stress - Behaviour under parallel load, session
+            churn and connection floods (LONG_TERM)
+
+          @par Environment:
+          The server under test is started by @c scripts/sut.sh before the
+          Tester runs and is described to the tests through @c TE_ISABELLE_*
+          environment variables. The suite never assumes it is the only client
+          of the server: every test creates the data it needs and removes it
+          again.
+    -->
+
+    <author mailto="maxim.menshikov@interpretica.io" />
+
+    <session track_conf="silent">
+        <!-- @page isabelle-ts-prologue Test Suite Prologue
+              @objective Make sure the server under test is up and usable.
+
+              @par Scenario:
+              -# Log the configuration the tests will run against.
+              -# Wait until the server answers requests.
+              -# Log in as the seeded administrator to confirm the data
+                 the suite expects is actually there.
+        -->
+        <prologue>
+            <script name="prologue">
+                <objective>
+                    Prepare test environment.
+
+                    - Waits for Isabelle Core to answer on `TE_ISABELLE_URL`.
+                    - Confirms the seeded administrator account can log in,
+                      so that a missing or half-seeded database fails once
+                      here instead of in every test.
+
+                    @md
+                </objective>
+            </script>
+        </prologue>
+
+        <!-- @page isabelle-ts-epilogue Test Suite Epilogue
+              @objective Confirm the server survived the run.
+
+              @par Scenario:
+              -# Issue one unauthenticated request and check the server
+                 still answers it.
+        -->
+        <epilogue>
+            <script name="epilogue">
+                <objective>
+                    Finalize test execution.
+
+                    - Checks that the server is still answering after the
+                      whole suite has run; a server that died mid-run would
+                      otherwise be reported only as a pile of failed tests.
+
+                    @md
+                </objective>
+            </script>
+        </epilogue>
+
+        <!-- @page isabelle-smoke Smoke Tests
+              @objective Check basic reachability, rejection of
+                         unauthenticated access and CORS handling.
+              @see @ref isabelle-smoke-availability
+              @see @ref isabelle-smoke-unauthorized
+              @see @ref isabelle-smoke-cors
+        -->
+        <run>
+            <package name="smoke" />
+        </run>
+
+        <!-- @page isabelle-auth Authentication Tests
+              @objective Check login, session state, logout and one-time
+                         password issuing.
+              @see @ref isabelle-auth-login
+              @see @ref isabelle-auth-session
+              @see @ref isabelle-auth-otp
+        -->
+        <run>
+            <package name="auth" />
+        </run>
+
+        <!-- @page isabelle-itm Item Storage Tests
+              @objective Check the item endpoints: creation, editing with and
+                         without merge, listing and removal, and the guard on
+                         client-supplied list filters.
+              @see @ref isabelle-itm-crud
+              @see @ref isabelle-itm-list_query
+              @see @ref isabelle-itm-filter_guard
+        -->
+        <run>
+            <package name="itm" />
+        </run>
+
+        <!-- @page isabelle-setting Settings and Secrets Tests
+              @objective Check the settings endpoints and the encrypted secret
+                         store, including who is allowed to reach them.
+              @see @ref isabelle-setting-settings
+              @see @ref isabelle-setting-secrets
+        -->
+        <run>
+            <package name="setting" />
+        </run>
+
+        <!-- @page isabelle-fuzz Fuzzing Tests
+              @objective Throw everything that breaks parsers at the
+                         endpoints and report what the server does with it.
+              @see @ref isabelle-fuzz-query
+              @see @ref isabelle-fuzz-body
+              @see @ref isabelle-fuzz-filter
+              @see @ref isabelle-fuzz-protocol
+        -->
+        <run>
+            <package name="fuzz" />
+        </run>
+
+        <!-- @page isabelle-net Transport Tests
+              @objective Drive the server's connections from a Test Agent,
+                         at the level below the request. Everything but the
+                         handshake is LONG_TERM.
+              @see @ref isabelle-net-handshake
+              @see @ref isabelle-net-slowloris
+              @see @ref isabelle-net-slow_read
+              @see @ref isabelle-net-abort_storm
+        -->
+        <run>
+            <package name="net" />
+        </run>
+
+        <!-- @page isabelle-stress Stress Tests
+              @objective Put the server under load and see which of its
+                         promises stop holding. Requires the LONG_TERM
+                         requirement, so the default profile skips it.
+              @see @ref isabelle-stress-parallel_load
+              @see @ref isabelle-stress-session_churn
+              @see @ref isabelle-stress-connection_flood
+        -->
+        <run>
+            <package name="stress" />
+        </run>
+    </session>
+</package>

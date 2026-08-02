@@ -1,0 +1,46 @@
+/**
+@mainpage Isabelle Core Test Suite
+
+@tableofcontents
+
+@section isabelle_ts_intro Introduction
+
+The suite exercises the HTTP API of
+<a href="https://github.com/isabelle-platform/isabelle-core">Isabelle Core</a>
+as a black box: it drives a real server process over plain HTTP, with a real
+MongoDB behind it, and checks what the API answers.
+
+@section isabelle_ts_sut Server under test
+
+The server is started before the Tester by @c scripts/sut.sh, which
+
+- drops and re-creates the test database, so a run never inherits the state
+  of the previous one;
+- copies @c data-seed into a scratch directory and points the server at it,
+  which is how the seeded accounts and collections reach MongoDB;
+- waits until the server answers and stops it again when the run is over.
+
+The tests learn where the server is from @c TE_ISABELLE_URL and which
+accounts exist from the other @c TE_ISABELLE_* variables, all documented in
+@ref tsapi_core.
+
+@section isabelle_ts_groups Test groups
+
+- @ref isabelle-smoke - the server is up, refuses unauthenticated access and
+  answers CORS preflight the way its configuration says it should.
+- @ref isabelle-auth - passwords, inactive accounts, session state and the
+  one-time password endpoint.
+- @ref isabelle-itm - the item endpoints, including merge semantics and the
+  guard that keeps client-supplied list filters from turning the listing
+  endpoint into a query oracle.
+- @ref isabelle-setting - settings and the encrypted secret store, and the
+  role checks in front of both.
+
+@section isabelle_ts_lib Suite library
+
+- @ref tsapi_http - the HTTP client: requests, cookies, header and JSON
+  lookup.
+- @ref tsapi_core - the server under test: its address, its seeded accounts,
+  and helpers for the request shapes its API expects.
+- @ref tsapi_evo - charts and analysis hints.
+*/

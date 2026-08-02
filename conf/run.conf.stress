@@ -1,0 +1,9 @@
+--opts=device/localhost
+--script=env.localhost
+
+--opts=run.conf.common
+
+# The stress group is the point of this profile, so the requirement that
+# keeps it out of the default run is not filtered here. Everything else runs
+# too: a load test is only meaningful once the plain behaviour is known good.
+--tester-req=!ULTRA_LONG_TERM

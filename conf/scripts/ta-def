@@ -1,0 +1,13 @@
+#! /bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Interpretica Unipessoal Lda
+#
+# Test Agent definitions.
+#
+# One agent runs on the engine host itself, so there is no hardware to
+# describe and no host to log in to. The tests reach the server under test
+# from that agent the same way any other client would - the point of having
+# it is not where it runs but that the tests own its sockets.
+
+export TE_ISABELLE_TA="${TE_ISABELLE_TA:-Agt_A}"
+export TE_ISABELLE_TA_PORT="${TE_ISABELLE_TA_PORT:-18001}"
