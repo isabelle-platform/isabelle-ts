@@ -1,0 +1,483 @@
+<?xml version="1.0" ?>
+<package version="1.0">
+    <description>Authentication tests</description>
+
+    <!-- @page isabelle-auth Authentication Tests
+          @objective Check who may log in, what a session grants, and that
+                     the one-time password endpoint tells an attacker
+                     nothing.
+
+          @par Test Groups:
+          - @ref isabelle-auth-login - accepted and rejected credentials
+          - @ref isabelle-auth-session - session state and logout
+          - @ref isabelle-auth-otp - one-time password issuing
+          - @ref isabelle-auth-cookie - the session cookie as a credential
+          - @ref isabelle-auth-revocation - whether a logout can cut a
+            session short
+          - @ref isabelle-auth-role_flags - how role flags become roles
+          - @ref isabelle-auth-identity_confusion - logins that squat on
+            somebody else's e-mail
+          - @ref isabelle-auth-registration - self-registration
+
+          @par Notes:
+          - The accounts used here are seeded by `scripts/sut.sh` from
+            `data-seed`: an administrator, a regular user, and an account
+            that was provisioned but never activated.
+    -->
+
+    <author mailto="maxim.menshikov@interpretica.io" />
+
+    <session track_conf="silent">
+        <!-- @page isabelle-auth-prologue Authentication Group Prologue
+              @objective Prepare the authentication group environment.
+
+              @par Scenario:
+              -# Wait until the server answers.
+              -# Check that the seeded accounts are present by logging in as
+                 each of them.
+        -->
+        <prologue>
+            <script name="prologue">
+                <objective>
+                    Prepare authentication group environment.
+
+                    - Confirms both seeded accounts can log in, so a broken
+                      seed is reported once instead of once per iteration.
+
+                    @md
+                </objective>
+            </script>
+        </prologue>
+
+        <!-- @page isabelle-auth-epilogue Authentication Group Epilogue
+              @objective Finalize the authentication group environment.
+
+              @par Scenario:
+              -# No cleanup is required: the group creates no data.
+        -->
+        <epilogue>
+            <script name="epilogue">
+                <objective>
+                    Finalize authentication group environment.
+
+                    - Sessions are per-test and die with the test process.
+
+                    @md
+                </objective>
+            </script>
+        </epilogue>
+
+        <!-- @page isabelle-auth-login Login
+              @objective Check which credentials the server accepts.
+
+              @par Test Parameters:
+              | Parameter | Values                                                              | Description          |
+              |===========|=====================================================================|======================|
+              | scenario  | valid_admin / valid_user / bad_password / unknown_user / inactive_user | Credentials to send |
+
+              @par Scenario:
+              -# Parse the scenario parameter and build the credentials.
+              -# POST them to `/login`.
+              -# Check the `succeeded` flag and the error message.
+              -# For accepted credentials, confirm the session works by
+                 asking `/is_logged_in` who the caller is.
+
+              @par Expected Results:
+              - valid_admin, valid_user: accepted, and the session identifies
+                the account.
+              - bad_password, unknown_user: rejected with the same message,
+                so a wrong password cannot be told from a missing account.
+              - inactive_user: rejected because the account is not active.
+        -->
+        <run name="login">
+            <script name="login">
+                <objective>
+                    Check accepted and rejected credentials.
+
+                    - Both wrong-password and unknown-account answers must be
+                      identical, otherwise the endpoint enumerates logins.
+                    - An account that exists but was never activated must not
+                      be able to log in at all.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="scenario">
+                <value>valid_admin</value>
+                <value>valid_user</value>
+                <value>bad_password</value>
+                <value>unknown_user</value>
+                <value>inactive_user</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-auth-session Session State
+              @objective Check what a session reports and that logout ends it.
+
+              @par Test Parameters:
+              | Parameter | Values        | Description                  |
+              |===========|===============|==============================|
+              | role      | admin / user  | Which account to log in as   |
+
+              @par Scenario:
+              -# Parse the role parameter.
+              -# Log in as the corresponding account.
+              -# Ask `/is_logged_in` and check the reported identity and the
+                 role list.
+              -# Read a protected endpoint to confirm the session is usable.
+              -# Log out.
+              -# Ask `/is_logged_in` again and check nobody is reported.
+              -# Call the protected endpoint again and check it is refused.
+
+              @par Expected Results:
+              - role=admin: the `admin` role is listed and `/setting/list`
+                is readable before logout, refused after it.
+              - role=user: the `admin` role is absent; `/itm/list` is
+                readable before logout, refused after it.
+        -->
+        <run name="session">
+            <script name="session">
+                <objective>
+                    Check session identity, roles and logout.
+
+                    - The identity the server reports is the account e-mail,
+                      which is what the session cookie carries.
+                    - Roles are the `role_is_*` flags that are actually set,
+                      so a regular user must not be listed as an admin.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="role">
+                <value>admin</value>
+                <value>user</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-auth-otp One-Time Password Issuing
+              @objective Check that `/gen_otp` answers identically for
+                         accounts that exist and accounts that do not.
+
+              @par Test Parameters:
+              | Parameter | Values                        | Description             |
+              |===========|===============================|=========================|
+              | username  | existing / missing / inactive | Account to ask a code for |
+
+              @par Scenario:
+              -# Parse the username parameter.
+              -# POST it to `/gen_otp`.
+              -# Check the status code and the answer.
+              -# Check that the answer carries no code.
+              -# Check that the freshly issued code is not usable as a
+                 password guess by trying an obviously wrong one.
+
+              @par Expected Results:
+              - Every iteration gets the same 200 answer with
+                `succeeded: true` and no code in the body.
+        -->
+        <run name="otp">
+            <script name="otp">
+                <objective>
+                    Check the one-time password endpoint.
+
+                    - The answer must not depend on whether the account
+                      exists or is active: anything else is a free login
+                      enumeration oracle.
+                    - The code itself must never appear in the answer; it is
+                      delivered out of band.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="username">
+                <value>existing</value>
+                <value>missing</value>
+                <value>inactive</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-auth-cookie Session Cookie
+              @objective Check the attributes of the session cookie and what
+                         the server does with one that has been altered.
+
+              @par Test Parameters:
+              | Parameter | Values                                        | Description            |
+              |===========|===============================================|========================|
+              | mode      | attributes / tampered / truncated / foreign   | What to do to the cookie |
+
+              @par Scenario:
+              -# Parse the mode parameter and log in.
+              -# attributes: check the cookie is HttpOnly, carries a
+                 SameSite attribute and does not name the account in clear.
+              -# Other modes: check the untouched cookie works, alter it,
+                 and check the altered one is refused.
+
+              @par Expected Results:
+              - attributes: HttpOnly and SameSite are present, the account
+                name is not.
+              - tampered, truncated, foreign: 401, because the value no
+                longer matches its signature.
+        -->
+        <run name="cookie">
+            <script name="cookie">
+                <objective>
+                    Check the session cookie as a credential.
+
+                    - The cookie is the whole credential: it is not a handle
+                      to server-side state, so its integrity is the only
+                      thing standing between a guess and a session.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="mode">
+                <value>attributes</value>
+                <value>tampered</value>
+                <value>truncated</value>
+                <value>foreign</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-auth-revocation Session Revocation
+              @objective Check whether logging out revokes the credential
+                         that was issued, or only forgets it.
+
+              @par Scenario:
+              -# Log in and take a copy of the cookie.
+              -# Check the copy works while the session is live.
+              -# Log out.
+              -# Check the original session is refused.
+              -# Replay the copy taken before the logout.
+
+              @par Expected Results:
+              - The caller's own session stops working.
+              - The copy is expected to keep working: sessions live entirely
+                in the cookie, so there is no server-side record to
+                invalidate. This iteration therefore fails as a known issue,
+                and its verdict is the statement of that limitation.
+        -->
+        <run name="revocation">
+            <script name="revocation">
+                <objective>
+                    Check whether a logout can cut a session short.
+
+                    - Known issue: a copy of the cookie taken before the
+                      logout stays valid until it expires on its own, so a
+                      stolen session cannot be revoked - not by the user and
+                      not by an operator.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+
+        <!-- @page isabelle-auth-role_flags Role Flags
+              @objective Check that a role is granted by a flag set to true,
+                         and by nothing else.
+
+              @par Test Parameters:
+              | Parameter | Values                            | Description        |
+              |===========|===================================|====================|
+              | flavour   | explicit_false / inactive_admin   | Account to provision |
+
+              @par Scenario:
+              -# Parse the flavour parameter.
+              -# Provision an account of that shape as the administrator.
+              -# Try to log in as it.
+              -# For an account that may log in, check the reported roles and
+                 that administrator endpoints stay closed.
+              -# Remove the account.
+
+              @par Expected Results:
+              - explicit_false: logs in, is reported as active but not admin,
+                and is refused by the settings endpoint.
+              - inactive_admin: cannot log in at all, even though it carries
+                the admin flag.
+        -->
+        <run name="role_flags">
+            <script name="role_flags">
+                <objective>
+                    Check how role flags become roles.
+
+                    - A flag that is present and false must count as absent;
+                      reading the key alone would hand the role to every
+                      account that ever had it revoked.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="flavour">
+                <value>explicit_false</value>
+                <value>inactive_admin</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-auth-identity_confusion Identity Confusion
+              @objective Check that an account whose login is somebody else's
+                         e-mail cannot borrow their identity or lock them out.
+
+              @par Scenario:
+              -# Provision an account whose login is the administrator's
+                 e-mail.
+              -# Try to log in under that string with the new account's
+                 password.
+              -# If a session is opened, check it does not speak for the
+                 administrator.
+              -# Check the new account still works under its own e-mail and
+                 carries no administrator role.
+              -# Check the administrator can still log in and keeps the role.
+              -# Remove the provisioned account.
+
+              @par Expected Results:
+              - Whichever record the lookup resolves to, no session that was
+                opened with the impostor's password may carry the
+                administrator's identity or roles, and the administrator's
+                own login keeps working.
+        -->
+        <run name="identity_confusion">
+            <script name="identity_confusion">
+                <objective>
+                    Check the boundary between a login and an e-mail.
+
+                    - The session principal is an e-mail while the account
+                      lookup matches either field, so the two namespaces
+                      overlap and an account can be created that sits in
+                      both.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+
+        <!-- @page isabelle-auth-registration Self-Registration
+              @objective Check what self-registration creates and what it
+                         refuses to touch.
+
+              @par Test Parameters:
+              | Parameter | Values                                          | Description          |
+              |===========|=================================================|======================|
+              | scenario  | fresh / taken_login / taken_email / unusable     | What is submitted    |
+
+              @par Scenario:
+              -# Parse the scenario parameter and build the submission.
+              -# Post it to the registration endpoint without a session.
+              -# For an accepted registration, check the account exists and
+                 cannot be logged into with any password, then remove it.
+              -# For a refused one, check the account it named is unchanged
+                 and can still log in, and that no record was created.
+
+              @par Expected Results:
+              - fresh: accepted, and the account it creates has no usable
+                credential.
+              - taken_login, taken_email: refused, and the existing account
+                keeps its e-mail and its password.
+              - unusable: refused, because a login the lookup cannot find
+                would create a record that can never be reached again.
+        -->
+        <run name="registration">
+            <script name="registration">
+                <objective>
+                    Check self-registration as an unauthenticated write.
+
+                    - Registration is the only unauthenticated path that
+                      writes into the account collection, which makes every
+                      name collision a potential account takeover.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="scenario">
+                <value>fresh</value>
+                <value>taken_login</value>
+                <value>taken_email</value>
+                <value>unusable</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-auth-otp_lifecycle One-Time Password Lifecycle
+              @objective Check that a one-time password is issued once, spent
+                         on use, and destroyed by guessing.
+
+              @par Test Parameters:
+              | Parameter | Values                              | Description   |
+              |===========|=====================================|===============|
+              | stage     | single_use / throttled / attempts   | What to check |
+
+              @par Scenario:
+              -# Provision an account for this iteration, so the per-account
+                 resend window cannot be spent by another test.
+              -# Ask for a code and read it as an administrator would, the
+                 way its owner receives it out of band.
+              -# single_use: log in with it, then try the same code again,
+                 check it is gone from the account, and check the ordinary
+                 password still works.
+              -# throttled: ask again straight away and check the stored code
+                 did not change.
+              -# attempts: guess it five times, then check the real code no
+                 longer works and the password still does.
+
+              @par Expected Results:
+              - The code works exactly once, cannot be re-rolled inside the
+                resend window, and does not survive being guessed at.
+        -->
+        <run name="otp_lifecycle">
+            <script name="otp_lifecycle">
+                <objective>
+                    Check the life of a one-time password.
+
+                    - A code that outlives its use, or that can be re-rolled
+                      at will, or that survives brute force, is a second
+                      password rather than a one-time one.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="stage">
+                <value>single_use</value>
+                <value>throttled</value>
+                <value>attempts</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-auth-user_exposure Account Collection Exposure
+              @objective Check what a plain account can read out of the
+                         account collection.
+
+              @par Scenario:
+              -# Log in as a plain account.
+              -# Check the unauthenticated status endpoint carries no
+                 credential material.
+              -# Read the account collection through the item endpoint.
+              -# Check the records carry no password hashes and no one-time
+                 codes.
+
+              @par Expected Results:
+              - Known issue. With no list filter hook configured, every
+                logged-in account reads every other account in full: the
+                stored password hash, which is an offline cracking target,
+                and the one-time code, which is a live credential. Redaction
+                is supplied by plugins, so this is what a deployment gets
+                before it installs one.
+        -->
+        <run name="user_exposure">
+            <script name="user_exposure">
+                <objective>
+                    Check the account collection through the item endpoint.
+
+                    - The accounts are an ordinary collection as far as the
+                      item endpoints are concerned, and they hold the two
+                      things nobody but their owner should ever read.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+    </session>
+</package>
