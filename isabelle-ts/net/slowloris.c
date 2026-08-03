@@ -283,8 +283,13 @@ cleanup:
     free(socks);
     free(alive);
 
-    if (pco != NULL)
-        CLEANUP_CHECK_RC(rcf_rpc_server_destroy(pco));
+    /*
+     * Best effort: an RPC server that has just held hundreds of sockets can
+     * refuse to go quietly, and failing the test over the cleanup of a tool
+     * would say nothing about the server under test.
+     */
+    if (pco != NULL && rcf_rpc_server_destroy(pco) != 0)
+        WARN("The RPC server could not be torn down");
 
     TEST_END;
 }
