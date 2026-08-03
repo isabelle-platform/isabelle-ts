@@ -123,14 +123,9 @@
               <arg name="body">json_over</arg>
               <notes />
             </iter>
-            <iter result="FAILED">
+            <iter result="PASSED">
               <arg name="body">form_over</arg>
               <notes />
-              <results>
-                <result value="FAILED">
-                  <verdict>A request past the configured payload limit was not refused</verdict>
-                </result>
-              </results>
             </iter>
           </test>
           <test name="system_update" type="script">
@@ -261,13 +256,8 @@
           <test name="revocation" type="script">
             <objective>Session revocation on logout</objective>
             <notes />
-            <iter result="FAILED">
+            <iter result="PASSED">
               <notes />
-              <results>
-                <result value="FAILED">
-                  <verdict>Session cookie captured before logout is still accepted afterwards</verdict>
-                </result>
-              </results>
             </iter>
           </test>
           <test name="role_flags" type="script">
@@ -316,14 +306,7 @@
               <notes />
               <results>
                 <result value="FAILED">
-                  <verdict>A plain account can read stored password hashes from the account collection</verdict>
-                </result>
-                <result value="FAILED">
-                  <verdict>A plain account can read one-time codes from the account collection</verdict>
-                </result>
-                <result value="FAILED">
-                  <verdict>A plain account can read stored password hashes from the account collection</verdict>
-                  <verdict>A plain account can read one-time codes from the account collection</verdict>
+                  <verdict>An account can read its own stored password hash</verdict>
                 </result>
               </results>
             </iter>
@@ -408,14 +391,9 @@
           <test name="list_edges" type="script">
             <objective>Listing boundaries</objective>
             <notes />
-            <iter result="FAILED">
+            <iter result="PASSED">
               <arg name="mode">limit_zero</arg>
               <notes />
-              <results>
-                <result value="FAILED">
-                  <verdict>A page limited to zero items came back holding the whole collection</verdict>
-                </result>
-              </results>
             </iter>
             <iter result="PASSED">
               <arg name="mode">skip_past_end</arg>
@@ -509,41 +487,20 @@
               <arg name="query">unknown_coll</arg>
               <notes />
             </iter>
-            <iter result="FAILED">
+            <iter result="PASSED">
               <arg name="query">edit_id</arg>
               <notes />
-              <results>
-                <result value="FAILED">
-                  <verdict>A malformed query string left the request without a response</verdict>
-                </result>
-              </results>
             </iter>
-            <iter result="FAILED">
+            <iter result="PASSED">
               <arg name="query">del_id</arg>
               <notes />
-              <results>
-                <result value="FAILED">
-                  <verdict>A malformed query string left the request without a response</verdict>
-                </result>
-              </results>
             </iter>
           </test>
           <test name="concurrency" type="script">
             <objective>Concurrent creation</objective>
             <notes />
-            <iter result="FAILED">
+            <iter result="PASSED">
               <notes />
-              <results>
-                <result value="FAILED">
-                  <verdict>Concurrent creations were given the same identifier</verdict>
-                </result>
-                <result value="FAILED">
-                  <verdict>The collection holds fewer distinct items than were created</verdict>
-                </result>
-                <result value="FAILED">
-                  <verdict>The stored item count does not match the number of creations</verdict>
-                </result>
-              </results>
             </iter>
           </test>
           <test name="epilogue" type="script">
@@ -612,14 +569,9 @@
               <arg name="field">prefixed</arg>
               <notes />
             </iter>
-            <iter result="FAILED">
+            <iter result="PASSED">
               <arg name="field">credential</arg>
               <notes />
-              <results>
-                <result value="FAILED">
-                  <verdict>A field of a stored secret came back in clear</verdict>
-                </result>
-              </results>
             </iter>
           </test>
           <test name="epilogue" type="script">
@@ -650,23 +602,13 @@
               <arg name="endpoint">list</arg>
               <notes />
             </iter>
-            <iter result="FAILED">
+            <iter result="PASSED">
               <arg name="endpoint">edit</arg>
               <notes />
-              <results>
-                <result value="FAILED">
-                  <verdict>The sweep found requests that got no answer at all</verdict>
-                </result>
-              </results>
             </iter>
-            <iter result="FAILED">
+            <iter result="PASSED">
               <arg name="endpoint">del</arg>
               <notes />
-              <results>
-                <result value="FAILED">
-                  <verdict>The sweep found requests that got no answer at all</verdict>
-                </result>
-              </results>
             </iter>
           </test>
           <test name="body" type="script">
@@ -676,14 +618,9 @@
               <arg name="shape">json</arg>
               <notes />
             </iter>
-            <iter result="FAILED">
+            <iter result="PASSED">
               <arg name="shape">multipart</arg>
               <notes />
-              <results>
-                <result value="FAILED">
-                  <verdict>The sweep found requests that got no answer at all</verdict>
-                </result>
-              </results>
             </iter>
             <iter result="PASSED">
               <arg name="shape">random</arg>
@@ -709,25 +646,15 @@
           <test name="protocol" type="script">
             <objective>Protocol sweep</objective>
             <notes />
-            <iter result="FAILED">
+            <iter result="PASSED">
               <notes />
-              <results>
-                <result value="FAILED">
-                  <verdict>The sweep found hostile input that was accepted</verdict>
-                </result>
-              </results>
             </iter>
           </test>
           <test name="hang" type="script">
             <objective>Unanswered requests</objective>
             <notes />
-            <iter result="FAILED">
+            <iter result="PASSED">
               <notes />
-              <results>
-                <result value="FAILED">
-                  <verdict>A request with an unfinished multipart body was never answered</verdict>
-                </result>
-              </results>
             </iter>
           </test>
           <test name="epilogue" type="script">
