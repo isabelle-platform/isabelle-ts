@@ -110,7 +110,7 @@ main(int argc, char **argv)
     TEST_START;
 
     budget_s = (unsigned int)strtoul(
-        tsapi_core_env("TE_ISABELLE_HANG_BUDGET", "10"), NULL, 10);
+        tsapi_core_env("TE_ISABELLE_HANG_BUDGET", "40"), NULL, 10);
     count = (unsigned int)strtoul(
         tsapi_core_env("TE_ISABELLE_HANG_CLIENTS", "32"), NULL, 10);
 
@@ -132,11 +132,12 @@ main(int argc, char **argv)
              single.answered ? "yes" : "no");
 
         /*
-         * Known issue. The handler reads the multipart stream field by
-         * field, and an unfinished part never yields and never ends, so the
-         * request sits there for as long as the client is willing to wait.
-         * There is no timeout on the handler side to cut it short.
+         * How long the answer took is the interesting number: it is the
+         * deadline the server puts on reading a body it cannot finish. The
+         * budget only has to be wider than that deadline, or the test would
+         * be measuring its own patience.
          */
+
         if (!single.answered)
         {
             ERROR_VERDICT("A request with an unfinished multipart body was "

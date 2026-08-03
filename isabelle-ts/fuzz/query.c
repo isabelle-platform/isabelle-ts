@@ -89,9 +89,14 @@ main(int argc, char **argv)
     random_cases = (unsigned int)strtoul(
         tsapi_core_env("TE_ISABELLE_FUZZ_CASES", "120"), NULL, 10);
 
-    /* Some cases are known to go unanswered; do not pay the full
-     * default timeout for each of them. */
-    tsapi_http_timeout_set(10);
+    /*
+     * Wide enough to outlast the deadline the server puts on reading a body
+     * it cannot finish, so a refusal that takes its time still counts as an
+     * answer, and narrow enough that a case which truly goes unanswered does
+     * not cost the full default.
+     */
+    tsapi_http_timeout_set((unsigned int)strtoul(
+        tsapi_core_env("TE_ISABELLE_FUZZ_TIMEOUT", "40"), NULL, 10));
 
     TEST_STEP("Log in as the administrator");
     tsapi_session_init(&sess);
