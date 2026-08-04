@@ -48,11 +48,22 @@ fi
 # somebody else owns the server's lifetime.
 sut_started="0"
 sut_wanted="1"
+cfg_early="localhost"
 for arg in "$@" ; do
-    if [ "${arg}" == "--no-sut" ] ; then
-        sut_wanted="0"
-    fi
+    case "${arg}" in
+        --no-sut) sut_wanted="0" ;;
+        --cfg=*)  cfg_early="${arg#--cfg=}" ;;
+    esac
 done
+
+# A configuration that has a flavour definition of the same name asks for a
+# server built with that plugin set. The name doubles as a TRC tag, so the
+# expectation database can say "this iteration answers differently once the
+# plugin is loaded" instead of being forked per flavour.
+if [ -z "${TE_ISABELLE_FLAVOUR}" ] &&
+   [ -f "${TS_TOPDIR}/conf/flavours/${cfg_early}.json" ] ; then
+    export TE_ISABELLE_FLAVOUR="${cfg_early}"
+fi
 
 function sut_start_if_needed() {
     local host="$1"
@@ -80,7 +91,7 @@ if [ "$is_docker" == "1" ] ; then
     export TE_DOCKER_TAG="isabelle-ts-build"
     export TE_DOCKER_MOUNT_PATHS="${TS_TOPDIR}:${TE_BASE}"
     export TE_DOCKER_WORK_DIR="$(pwd)"
-    export TE_DOCKER_ENV="TE_BASE:TS_TOPDIR:TE_ISABELLE_URL:TE_ISABELLE_ADMIN_LOGIN:TE_ISABELLE_ADMIN_EMAIL:TE_ISABELLE_ADMIN_PASSWORD:TE_ISABELLE_USER_LOGIN:TE_ISABELLE_USER_EMAIL:TE_ISABELLE_USER_PASSWORD:TE_ISABELLE_INACTIVE_LOGIN:TE_ISABELLE_COLLECTION:TE_ISABELLE_ALLOWED_ORIGIN:TE_ISABELLE_EXTRA_ORIGIN:TE_ISABELLE_DENIED_ORIGIN"
+    export TE_DOCKER_ENV="TE_BASE:TS_TOPDIR:TE_ISABELLE_FLAVOUR:TE_ISABELLE_URL:TE_ISABELLE_ADMIN_LOGIN:TE_ISABELLE_ADMIN_EMAIL:TE_ISABELLE_ADMIN_PASSWORD:TE_ISABELLE_USER_LOGIN:TE_ISABELLE_USER_EMAIL:TE_ISABELLE_USER_PASSWORD:TE_ISABELLE_INACTIVE_LOGIN:TE_ISABELLE_COLLECTION:TE_ISABELLE_ALLOWED_ORIGIN:TE_ISABELLE_EXTRA_ORIGIN:TE_ISABELLE_DENIED_ORIGIN"
     ${TS_TOPDIR}/scripts/docker_env.sh ${TS_TOPDIR}/scripts/run.sh $@
     rc=$?
     sut_stop_if_started
@@ -166,6 +177,11 @@ TS_DEFAULT_OPTS+="--conf-dirs=${TS_CONF_DIRS} "
 TS_DEFAULT_OPTS+="--build-parallel "
 TS_DEFAULT_OPTS+="--trc-db=\"${TS_TOPDIR}\"/conf/trc.xml "
 TS_DEFAULT_OPTS+="--trc-tag=isabelle-core "
+
+# The flavour is a TRC tag as well as a build selector: an iteration whose
+# result depends on a loaded plugin is recorded once, against the tag.
+test -z "${TE_ISABELLE_FLAVOUR}" ||
+    TS_DEFAULT_OPTS+="--trc-tag=${TE_ISABELLE_FLAVOUR} "
 
 export TE_TMP="${TS_TOPDIR}/tmp"
 mkdir -p "${TE_TMP}"

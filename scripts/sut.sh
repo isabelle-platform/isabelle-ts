@@ -19,7 +19,22 @@ TS_TOPDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")"/.. ; pwd -P)"
 # Where the core sources live. The suite expects them as a sibling checkout,
 # the same way it expects test-environment.
 ISABELLE_SRC="${TE_ISABELLE_SRC:-${TS_TOPDIR}/../isabelle-core}"
-ISABELLE_BIN="${TE_ISABELLE_BIN:-${ISABELLE_SRC}/target/debug/isabelle-core}"
+
+# Which plugins the server under test carries. Empty means the stock dev
+# binary with no plugins at all; a name selects conf/flavours/<name>.json,
+# which core's shell generator expands into a crate linking the core library
+# against every plugin listed there.
+#
+# A plugin is not a switch on the side: it takes over hooks the core leaves
+# unimplemented, so a flavoured server answers differently. Which is the
+# point - see conf/run.conf.security and the isabelle-ts/sec test group.
+ISABELLE_FLAVOUR="${TE_ISABELLE_FLAVOUR:-}"
+
+if [ -z "${ISABELLE_FLAVOUR}" ] ; then
+    ISABELLE_BIN="${TE_ISABELLE_BIN:-${ISABELLE_SRC}/target/debug/isabelle-core}"
+else
+    ISABELLE_BIN="${TE_ISABELLE_BIN:-${ISABELLE_SRC}/generated/${ISABELLE_FLAVOUR}/target/debug/isabelle-core-${ISABELLE_FLAVOUR}}"
+fi
 
 ISABELLE_HOST="${TE_ISABELLE_HOST:-127.0.0.1}"
 ISABELLE_PORT="${TE_ISABELLE_PORT:-8099}"
@@ -90,21 +105,98 @@ function wait_for_port() {
     return 1
 }
 
+# Build the server under test.
+#
+# Unconditionally, not only when the binary is missing: cargo is the thing
+# that knows whether the sources moved since the last build, and a suite that
+# skips the build reports on whatever binary happens to be lying around. That
+# is the worst kind of green run - the code under test is not the code in the
+# tree.
+#
+# Skipped only when TE_ISABELLE_BIN names a binary explicitly, which is the
+# way to say "test this artifact, do not rebuild it".
+function sut_build() {
+    [ -z "${TE_ISABELLE_BIN:-}" ] || {
+        info "using ${ISABELLE_BIN} as given, not building"
+        return 0
+    }
+
+    [ -d "${ISABELLE_SRC}" ] ||
+        fail "no sources at ${ISABELLE_SRC}; set TE_ISABELLE_SRC or" \
+             "TE_ISABELLE_BIN"
+
+    if [ -z "${ISABELLE_FLAVOUR}" ] ; then
+        info "building ${ISABELLE_SRC}"
+        (cd "${ISABELLE_SRC}" && cargo build --bin isabelle-core) ||
+            fail "cannot build isabelle-core"
+        return 0
+    fi
+
+    local flavour_json="${TS_TOPDIR}/conf/flavours/${ISABELLE_FLAVOUR}.json"
+
+    [ -f "${flavour_json}" ] ||
+        fail "no flavour definition at ${flavour_json}"
+
+    info "building ${ISABELLE_SRC} with the ${ISABELLE_FLAVOUR} plugin set"
+    make -C "${ISABELLE_SRC}" \
+         flavour="${ISABELLE_FLAVOUR}" \
+         flavours_dir="${TS_TOPDIR}/conf/flavours" ||
+        fail "cannot build the ${ISABELLE_FLAVOUR} flavour of isabelle-core"
+}
+
+# Merge data-seed.<flavour>/internals.js into the seeded one.
+#
+# Hook names cost nothing on a server that has no plugin to answer them, so
+# they live in the shared seed. Routes do: `extra_route` makes the core
+# register the path, and a request that then finds no plugin comes back as
+# NotImplemented, which the response converter meets with todo!(). Anything
+# that only makes sense with the plugin loaded therefore lives in the
+# overlay.
+#
+# Only the sections the overlay names are touched, one key at a time, so it
+# adds to the seed rather than replacing parts of it.
+function apply_seed_overlay() {
+    local overlay="${TS_TOPDIR}/data-seed.${ISABELLE_FLAVOUR}/internals.js"
+
+    [ -n "${ISABELLE_FLAVOUR}" ] || return 0
+    [ -f "${overlay}" ] || return 0
+
+    command -v python3 >/dev/null 2>&1 ||
+        fail "python3 is needed to apply ${overlay}"
+
+    info "applying seed overlay ${overlay}"
+    python3 - "${DATADIR}/internals.js" "${overlay}" <<'PYEOF' ||
+import json
+import sys
+
+base_path, overlay_path = sys.argv[1], sys.argv[2]
+
+with open(base_path) as f:
+    base = json.load(f)
+with open(overlay_path) as f:
+    overlay = json.load(f)
+
+for section, entries in overlay.items():
+    target = base.setdefault(section, {})
+    for key, value in entries.items():
+        if isinstance(value, dict):
+            target.setdefault(key, {}).update(value)
+        else:
+            target[key] = value
+
+with open(base_path, "w") as f:
+    json.dump(base, f, indent="\t")
+PYEOF
+        fail "cannot apply the seed overlay ${overlay}"
+}
+
 function sut_start() {
     if [ -f "${PIDFILE}" ] && kill -0 "$(cat "${PIDFILE}")" 2>/dev/null ; then
         info "already running with PID $(cat "${PIDFILE}")"
         return 0
     fi
 
-    if [ ! -x "${ISABELLE_BIN}" ] ; then
-        if [ ! -d "${ISABELLE_SRC}" ] ; then
-            fail "neither the binary ${ISABELLE_BIN} nor the sources" \
-                 "${ISABELLE_SRC} were found; set TE_ISABELLE_BIN"
-        fi
-        info "building ${ISABELLE_SRC}"
-        (cd "${ISABELLE_SRC}" && cargo build) ||
-            fail "cannot build isabelle-core"
-    fi
+    sut_build
 
     [ -x "${ISABELLE_BIN}" ] || fail "no binary at ${ISABELLE_BIN}"
 
@@ -122,8 +214,11 @@ function sut_start() {
     rm -rf "${DATADIR}"
     mkdir -p "${RUNDIR}"
     cp -R "${TS_TOPDIR}/data-seed" "${DATADIR}"
+    rm -f "${DATADIR}/README.md"
+    apply_seed_overlay
 
-    info "starting ${ISABELLE_BIN} on ${ISABELLE_HOST}:${ISABELLE_PORT}"
+    info "starting ${ISABELLE_BIN} on ${ISABELLE_HOST}:${ISABELLE_PORT}" \
+         "(flavour: ${ISABELLE_FLAVOUR:-none})"
     RUST_LOG="${TE_ISABELLE_RUST_LOG:-info}" \
     RUST_BACKTRACE=1 \
     "${ISABELLE_BIN}" \

@@ -72,6 +72,9 @@ dkms.conf
 /sut
 /caps
 
+# Local plugin overrides for a flavour build - never a release build
+/conf/flavours/*.dbg
+
 # Test Agent runtime files
 /ta.Agt_A
 /ta.list
