@@ -10,6 +10,19 @@
 		"collections": {
 			"1": "user",
 			"2": "note"
+		},
+		"item_pre_edit_hook": {
+			"1": "user:security_password_challenge_pre_edit_hook",
+			"2": "user:security_check_unique_login_email"
+		},
+		"itm_list_filter_hook": {
+			"1": "security_itm_filter_hook"
+		},
+		"collection_read_hook": {
+			"1": "security_collection_read_hook"
+		},
+		"otp_hook": {
+			"1": "security_otp_send_email"
 		}
 	}
 }
