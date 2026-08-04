@@ -18,6 +18,8 @@ function show_usage() {
     echo "    --cfg=<CFG>       Configuration to be used (default: localhost)"
     echo "    --no-sut          Do not start the server under test; the tests"
     echo "                      then use TE_ISABELLE_URL as it is"
+    echo "    --addon=<NAME>    Run an external test subset as well; may be"
+    echo "                      repeated. See conf/addons/README.md"
     echo
 }
 
@@ -49,10 +51,12 @@ fi
 sut_started="0"
 sut_wanted="1"
 cfg_early="localhost"
+addons_early=""
 for arg in "$@" ; do
     case "${arg}" in
-        --no-sut) sut_wanted="0" ;;
-        --cfg=*)  cfg_early="${arg#--cfg=}" ;;
+        --no-sut)  sut_wanted="0" ;;
+        --cfg=*)   cfg_early="${arg#--cfg=}" ;;
+        --addon=*) addons_early+="${arg#--addon=} " ;;
     esac
 done
 
@@ -63,6 +67,26 @@ done
 if [ -z "${TE_ISABELLE_FLAVOUR}" ] &&
    [ -f "${TS_TOPDIR}/conf/flavours/${cfg_early}.json" ] ; then
     export TE_ISABELLE_FLAVOUR="${cfg_early}"
+fi
+
+# Addons named on the command line join whatever the environment already
+# asked for, and the union is exported so that the invocation inside the
+# build container sees the same set.
+TE_ISABELLE_ADDONS="${TE_ISABELLE_ADDONS:-}"
+addons_list="$(echo "${TE_ISABELLE_ADDONS//,/ } ${addons_early}" | xargs -n1 2>/dev/null | sort -u | xargs)"
+export TE_ISABELLE_ADDONS="${addons_list// /,}"
+
+# Bring the addons in and regenerate the glue that makes them part of the
+# suite. Once per run, outside the container: it clones from git, and the
+# tree it writes into is the one the container has mounted.
+if [ -z "${TE_ISABELLE_ADDONS_SYNCED}" ] ; then
+    ${TS_TOPDIR}/scripts/addons.sh sync ${addons_list} ||
+        run_fail "cannot prepare the addons"
+    export TE_ISABELLE_ADDONS_SYNCED=1
+
+    # Seeds of the selected addons, laid over the suite's own by sut.sh.
+    TE_ISABELLE_ADDON_SEEDS="$(${TS_TOPDIR}/scripts/addons.sh seeds ${addons_list})"
+    export TE_ISABELLE_ADDON_SEEDS
 fi
 
 function sut_start_if_needed() {
@@ -91,7 +115,7 @@ if [ "$is_docker" == "1" ] ; then
     export TE_DOCKER_TAG="isabelle-ts-build"
     export TE_DOCKER_MOUNT_PATHS="${TS_TOPDIR}:${TE_BASE}"
     export TE_DOCKER_WORK_DIR="$(pwd)"
-    export TE_DOCKER_ENV="TE_BASE:TS_TOPDIR:TE_ISABELLE_FLAVOUR:TE_ISABELLE_URL:TE_ISABELLE_ADMIN_LOGIN:TE_ISABELLE_ADMIN_EMAIL:TE_ISABELLE_ADMIN_PASSWORD:TE_ISABELLE_USER_LOGIN:TE_ISABELLE_USER_EMAIL:TE_ISABELLE_USER_PASSWORD:TE_ISABELLE_INACTIVE_LOGIN:TE_ISABELLE_COLLECTION:TE_ISABELLE_ALLOWED_ORIGIN:TE_ISABELLE_EXTRA_ORIGIN:TE_ISABELLE_DENIED_ORIGIN"
+    export TE_DOCKER_ENV="TE_BASE:TS_TOPDIR:TE_ISABELLE_FLAVOUR:TE_ISABELLE_ADDONS:TE_ISABELLE_ADDONS_SYNCED:TE_ISABELLE_URL:TE_ISABELLE_ADMIN_LOGIN:TE_ISABELLE_ADMIN_EMAIL:TE_ISABELLE_ADMIN_PASSWORD:TE_ISABELLE_USER_LOGIN:TE_ISABELLE_USER_EMAIL:TE_ISABELLE_USER_PASSWORD:TE_ISABELLE_INACTIVE_LOGIN:TE_ISABELLE_COLLECTION:TE_ISABELLE_ALLOWED_ORIGIN:TE_ISABELLE_EXTRA_ORIGIN:TE_ISABELLE_DENIED_ORIGIN"
     ${TS_TOPDIR}/scripts/docker_env.sh ${TS_TOPDIR}/scripts/run.sh $@
     rc=$?
     sut_stop_if_started
@@ -119,6 +143,8 @@ USAGE: run.sh [run.sh options] [dispatcher.sh options]
 Options:
     --cfg=<CFG>             Configuration to be used
     --no-sut                Do not start the server under test
+    --addon=<NAME>          Run the external test subset described by
+                            conf/addons/<NAME>.json; may be repeated
 EOF
 ${TE_BASE}/dispatcher.sh --help
 exit 1
@@ -135,6 +161,8 @@ while test -n "$1" ; do
             TS_CFG=${1#--cfg=}
             ;;
         --no-sut)
+            ;;
+        --addon=*)
             ;;
         *)
             TS_OPTS+="$1 "
@@ -182,6 +210,18 @@ TS_DEFAULT_OPTS+="--trc-tag=isabelle-core "
 # result depends on a loaded plugin is recorded once, against the tag.
 test -z "${TE_ISABELLE_FLAVOUR}" ||
     TS_DEFAULT_OPTS+="--trc-tag=${TE_ISABELLE_FLAVOUR} "
+
+# The addon group is skipped unless something was selected, so that a plain
+# run neither builds nor reports on tests nobody asked for. Each selected
+# addon is a TRC tag too.
+if test -z "${TE_ISABELLE_ADDONS}" ; then
+    TS_DEFAULT_OPTS+="--tester-req=!ADDONS "
+else
+    for addon in ${TE_ISABELLE_ADDONS//,/ } ; do
+        TS_DEFAULT_OPTS+="--trc-tag=${addon} "
+    done
+    te_meta_add "ADDONS" "${TE_ISABELLE_ADDONS}"
+fi
 
 export TE_TMP="${TS_TOPDIR}/tmp"
 mkdir -p "${TE_TMP}"

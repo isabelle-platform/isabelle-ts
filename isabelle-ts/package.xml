@@ -167,5 +167,16 @@
         <run>
             <package name="stress" />
         </run>
+
+        <!-- @page isabelle-addons External Test Subsets
+              @objective Run test groups that live outside this repository,
+                         against the same server and the same seed. Carries
+                         the ADDONS requirement, so a run that selected no
+                         addon skips it.
+              @see @c scripts/addons.sh
+        -->
+        <run>
+            <package name="addons" />
+        </run>
     </session>
 </package>
