@@ -12,13 +12,16 @@ no in-process harness: what the tests see is what a client sees.
 ```
 isabelle-ts/
 ├── conf/            TE configuration (tester, builder, logger, TRC database)
+│   └── flavours/    Plugin sets the server under test can be built with
 ├── data-seed/       File-store seed the server is started from
+├── data-seed.*/     Per-flavour additions to that seed
 ├── isabelle-ts/     Suite sources
 │   ├── lib/         Suite library: HTTP client, Isabelle Core helpers, charts
 │   ├── smoke/       Reachability, unauthenticated access, CORS and preflight
 │   ├── auth/        Login, sessions, cookies, roles, registration
 │   ├── itm/         Item storage: CRUD, listing, filters, spoofing, races
 │   ├── setting/     Site settings and the encrypted secret store
+│   ├── sec/         What the security plugin adds, on a build that has it
 │   ├── fuzz/        Adversarial sweeps: parameters, bodies, filters, protocol
 │   ├── net/         Transport-level abuse driven from a Test Agent
 │   └── stress/      Parallel load, session churn, connection floods
@@ -101,9 +104,11 @@ and to run nothing else:
 ```
 
 Either way `run.sh` starts the server under test before the dispatcher and
-stops it afterwards. The server always runs on the host - it needs MongoDB
-and a Rust toolchain - and the tests inside the container reach it through
-`host.docker.internal`.
+stops it afterwards, building it first: unconditionally, because a suite that
+reports on whatever binary was lying around is worse than one that does not
+run. Set `TE_ISABELLE_BIN` to say "test this artifact, do not rebuild it".
+The server always runs on the host - it needs MongoDB and a Rust toolchain -
+and the tests inside the container reach it through `host.docker.internal`.
 
 To run against a server somebody else started, point the suite at it and skip
 the lifecycle management:
@@ -111,6 +116,49 @@ the lifecycle management:
 ```sh
 TE_ISABELLE_URL=http://10.0.0.5:8090 ./scripts/run.sh guess --cfg=localhost --no-sut
 ```
+
+## Plugins
+
+Core ships as a library plus a dev binary with no plugins. A deployment is a
+generated shell crate that links the library against the plugins its flavour
+names, and a plugin is not a switch on the side: it takes over hooks the core
+leaves unimplemented, so a flavoured server answers differently. The suite
+therefore builds the server it tests.
+
+A configuration whose name matches `conf/flavours/<name>.json` selects that
+plugin set:
+
+```sh
+./scripts/run.sh docker guess --cfg=security
+```
+
+builds core against `isabelle-plugin-security` and runs everything, including
+the `sec` group, which carries the `SECURITY` requirement and is skipped by
+every other profile. The flavour name doubles as a TRC tag, so an iteration
+that answers differently once the plugin is loaded is recorded against the
+tag rather than in a second database.
+
+What changes under `security`, and is what `sec` checks:
+
+| | plain core | with the plugin |
+|---|---|---|
+| a self-read of one's own account | carries the password hash | hash and salt are stripped |
+| an admin's read of any account | carries the hash | hash and salt are stripped |
+| another account, read by identifier | returned, credentials redacted | not returned at all |
+| a listing of the account collection | full records | names and role flags only |
+| writing `password` as a field | stored | refused |
+| a second account on a taken login or e-mail | created | refused |
+| `/avatar`, `/avatar/upload` | no such route | served |
+
+One seed serves both: hook dispatch is a broadcast, so hook names cost
+nothing on a server with no plugin to answer them. Routes do not - a
+registered path with no plugin behind it panics the worker - so the two the
+plugin serves live in `data-seed.security/`, an overlay `sut.sh` merges in
+when the flavour calls for it. See `data-seed/README.md`.
+
+To build a flavour from a local plugin checkout rather than its published
+tag, drop a `<flavour>.dbg` next to the JSON; `conf/flavours/README.md` has
+the shape.
 
 ## Results
 
