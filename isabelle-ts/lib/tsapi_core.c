@@ -361,8 +361,10 @@ tsapi_core_item_add(tsapi_session *sess, const char *collection,
 }
 
 te_errno
-tsapi_core_item_edit(tsapi_session *sess, const char *collection,
-                     uint64_t id, const char *item_json, te_bool merge)
+tsapi_core_item_edit_result(tsapi_session *sess, const char *collection,
+                            uint64_t id, const char *item_json,
+                            te_bool merge, te_bool *succeeded, char *error,
+                            size_t error_len)
 {
     tsapi_http_resp  resp = TSAPI_HTTP_RESP_INIT;
     tsapi_http_field field;
@@ -387,9 +389,26 @@ tsapi_core_item_edit(tsapi_session *sess, const char *collection,
         rc = TE_RC(TE_TAPI, TE_EPROTO);
     }
 
+    if (rc == 0 && succeeded != NULL)
+        *succeeded = tsapi_json_bool(&resp, "succeeded", FALSE);
+
+    if (rc == 0 && error != NULL && error_len > 0)
+    {
+        if (tsapi_json_str(&resp, "error", error, error_len) != 0)
+            error[0] = '\0';
+    }
+
     tsapi_http_resp_free(&resp);
 
     return rc;
+}
+
+te_errno
+tsapi_core_item_edit(tsapi_session *sess, const char *collection,
+                     uint64_t id, const char *item_json, te_bool merge)
+{
+    return tsapi_core_item_edit_result(sess, collection, id, item_json, merge,
+                                       NULL, NULL, 0);
 }
 
 te_errno

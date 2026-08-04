@@ -193,6 +193,37 @@ extern te_errno tsapi_core_item_edit(tsapi_session *sess,
                                      const char *item_json, te_bool merge);
 
 /**
+ * Edit an existing item and report what the server made of it.
+ *
+ * ::tsapi_core_item_edit answers only whether the request went through, which
+ * is all a test needs when the edit is expected to work. A test that asks the
+ * server to refuse - a password written where a plugin forbids it, a login
+ * somebody else already holds - needs the refusal itself, and that arrives in
+ * the body of a perfectly ordinary 200.
+ *
+ * @param[in,out] sess        Session of an authenticated client
+ * @param[in]     collection  Collection name
+ * @param[in]     id          Item identifier, or @c UINT64_MAX to create
+ * @param[in]     item_json   Item body to apply
+ * @param[in]     merge       Whether to merge into the stored item instead
+ *                            of replacing it
+ * @param[out]    succeeded   Whether the server applied the edit
+ *                            (may be @c NULL)
+ * @param[out]    error       Buffer for the server's error text
+ *                            (may be @c NULL)
+ * @param[in]     error_len   Size of @p error
+ *
+ * @return Status code.
+ */
+extern te_errno tsapi_core_item_edit_result(tsapi_session *sess,
+                                            const char *collection,
+                                            uint64_t id,
+                                            const char *item_json,
+                                            te_bool merge,
+                                            te_bool *succeeded, char *error,
+                                            size_t error_len);
+
+/**
  * Delete an item.
  *
  * @param[in,out] sess        Session of an authenticated client

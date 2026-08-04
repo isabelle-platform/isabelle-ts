@@ -876,6 +876,62 @@ tsapi_http_post_form(tsapi_session *sess, const char *path,
 }
 
 te_errno
+tsapi_http_post_upload(tsapi_session *sess, const char *path,
+                       const char *item_json, const char *field,
+                       const char *filename, const void *data, size_t len,
+                       tsapi_http_resp *resp)
+{
+    te_string body = TE_STRING_INIT;
+    te_errno  rc = 0;
+
+    if (field == NULL || filename == NULL || (data == NULL && len != 0))
+        return TE_RC(TE_TAPI, TE_EINVAL);
+
+    if (item_json != NULL)
+    {
+        rc = te_string_append(&body,
+                              "--" TSAPI_BOUNDARY "\r\n"
+                              "Content-Disposition: form-data; "
+                              "name=\"item\"\r\n"
+                              "\r\n%s\r\n",
+                              item_json);
+    }
+
+    /*
+     * The filename matters. The server saves an upload under the name the
+     * part carries, and the security plugin picks the image decoder by that
+     * name's extension; a part without one is stored under a generated name
+     * with no extension at all, which no decoder claims.
+     */
+    if (rc == 0)
+    {
+        rc = te_string_append(&body,
+                              "--" TSAPI_BOUNDARY "\r\n"
+                              "Content-Disposition: form-data; name=\"%s\"; "
+                              "filename=\"%s\"\r\n"
+                              "Content-Type: application/octet-stream\r\n"
+                              "\r\n",
+                              field, filename);
+    }
+    if (rc == 0 && len != 0)
+        rc = te_string_append_buf(&body, data, len);
+    if (rc == 0)
+        rc = te_string_append(&body, "\r\n--" TSAPI_BOUNDARY "--\r\n");
+
+    if (rc == 0)
+    {
+        rc = tsapi_http_request(sess, "POST", path, NULL, 0,
+                                "multipart/form-data; boundary="
+                                TSAPI_BOUNDARY,
+                                body.ptr, body.len, resp);
+    }
+
+    te_string_free(&body);
+
+    return rc;
+}
+
+te_errno
 tsapi_http_post_json(tsapi_session *sess, const char *path, const char *json,
                      tsapi_http_resp *resp)
 {

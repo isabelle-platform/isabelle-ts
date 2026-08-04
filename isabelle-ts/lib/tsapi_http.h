@@ -203,6 +203,36 @@ extern te_errno tsapi_http_post_form(tsapi_session *sess, const char *path,
                                      tsapi_http_resp *resp);
 
 /**
+ * Issue a POST request that carries a file.
+ *
+ * Isabelle Core sorts the parts of a multipart body by name: the part called
+ * @c item is the JSON body of the request, and every other part is an upload,
+ * saved under the file name the part declares. A plugin route that works on
+ * uploads - avatars, say - therefore cannot be driven by
+ * ::tsapi_http_post_form, whose parts carry no file name.
+ *
+ * @param[in,out] sess       Session (may be @c NULL)
+ * @param[in]     path       Path with the query string
+ * @param[in]     item_json  JSON body sent as the @c item part
+ *                           (@c NULL to send none)
+ * @param[in]     field      Name of the file part
+ * @param[in]     filename   File name the part declares; the extension is
+ *                           what tells the server's image decoder what it is
+ *                           looking at
+ * @param[in]     data       File contents
+ * @param[in]     len        Length of @p data
+ * @param[out]    resp       Response; released by the caller
+ *
+ * @return Status code.
+ */
+extern te_errno tsapi_http_post_upload(tsapi_session *sess, const char *path,
+                                       const char *item_json,
+                                       const char *field,
+                                       const char *filename,
+                                       const void *data, size_t len,
+                                       tsapi_http_resp *resp);
+
+/**
  * Issue a POST request with an @c application/json body.
  *
  * @param[in,out] sess  Session (may be @c NULL)
