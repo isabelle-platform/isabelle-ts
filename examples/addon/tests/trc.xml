@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Expectations of this addon, XIncluded into the suite's TRC database by
+  scripts/addons.sh. The root element is the addon's package, so the paths
+  here continue the ones in conf/trc.xml rather than starting again.
+
+  Without this file the addon's iterations are reported as new, which says
+  nothing about whether they should have passed.
+-->
+<test name="example" type="package">
+  <objective>Example addon</objective>
+  <notes />
+  <iter result="PASSED">
+    <notes />
+    <test name="seeded_collection" type="script">
+      <objective>Seeded collection</objective>
+      <notes />
+      <iter result="PASSED">
+        <notes />
+      </iter>
+    </test>
+  </iter>
+</test>

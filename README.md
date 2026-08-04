@@ -175,9 +175,12 @@ it.
 ```
 
 `conf/addons/<name>.json` says where the sources come from - a `url` and a
-`ref`, or a `path` for the one you are writing. An addon is
-`tests/` (a test package like `isabelle-ts/sec`) plus an optional
-`data-seed/` laid over the suite's own before the server starts.
+`ref`, or a `path` for the one you are writing. An addon is `tests/` (a test
+package like `isabelle-ts/sec`), an optional `data-seed/` laid over the
+suite's own before the server starts, and an optional `tests/trc.xml` saying
+what its tests are expected to do. All three are the addon's own: it can add
+a collection, record a known failure or tighten an expectation without
+touching this repository.
 
 It is compiled into the suite rather than built beside it because every test
 needs the suite library - the HTTP client, the Isabelle Core helpers, the
@@ -185,6 +188,11 @@ account and item plumbing - and a separate TE suite would have to carry a
 copy of all of it. `scripts/addons.sh` fetches the sources and generates the
 glue that makes the group part of the build; `isabelle-ts/addons/` is where
 it lands, and everything in it but the prologue is generated.
+
+Expectations arrive the same way: `conf/trc.xml` XIncludes a generated
+`conf/trc.addons.xml`, which in turn includes the `trc.xml` of every selected
+addon, so an addon's results are held to the same standard as everything else
+without its expectations living here.
 
 Nothing is fetched, built or run unless something selects it: the group
 carries the `ADDONS` requirement, which every run without an addon filters

@@ -72,9 +72,41 @@ selects it:
 ./scripts/run.sh docker guess --cfg=localhost --addon=example
 ```
 
-## What is not shared
+## Expectations
 
-The expectation database. `conf/trc.xml` describes this suite; an addon's
-iterations are unknown to it and are reported as new rather than as
-regressions. Merge them in if you want an addon's results held to the same
-standard as everything else.
+An addon says what its tests should do in `tests/trc.xml`, the same shape as
+`conf/trc.xml` but rooted at the addon's own package:
+
+```xml
+<test name="midair" type="package">
+  <objective>Midair plugin tests</objective>
+  <notes />
+  <iter result="PASSED">
+    <notes />
+    <test name="booking" type="script">
+      <objective>Booking lifecycle</objective>
+      <notes />
+      <iter result="PASSED">
+        <arg name="role">admin</arg>
+        <notes />
+      </iter>
+    </test>
+  </iter>
+</test>
+```
+
+The paths continue the ones in `conf/trc.xml` rather than starting again: the
+root element is the package the addon becomes, so its tests sit at
+`isabelle-ts/addons/<name>/...`.
+
+It is pulled in rather than copied. `conf/trc.xml` XIncludes
+`conf/trc.addons.xml`, which `scripts/addons.sh` regenerates on every run and
+which XIncludes the file above; TRC resolves both when it opens the database.
+An addon therefore owns its expectations - recording a known failure, or
+tightening one - without touching this repository.
+
+An addon that ships no `tests/trc.xml` has its iterations reported as new,
+which is what an expectation nobody wrote should look like. The sync says so
+when it notices.
+
+`examples/addon/tests/trc.xml` is a working one.
