@@ -1,0 +1,47 @@
+<?xml version="1.0" ?>
+<package version="1.0">
+    <description>Example addon</description>
+
+    <!-- @page isabelle-addon-example Example Addon
+          @objective Show what an external test subset consists of, and prove
+                     the wiring works: the group is compiled with the suite
+                     library, runs against the same server, and sees the
+                     collection its own seed contributed.
+
+          @par Test Groups:
+          - @ref isabelle-addon-example-seeded_collection
+
+          @par Notes:
+          - Nothing here is specific to this example. An addon of your own is
+            this directory with different tests in it.
+    -->
+
+    <author mailto="maxim.menshikov@interpretica.io" />
+
+    <session track_conf="silent">
+        <!-- @page isabelle-addon-example-seeded_collection Seeded Collection
+              @objective Check that the collection the addon seeded is there
+                         and behaves like any other.
+
+              @par Scenario:
+              -# Log in as the administrator.
+              -# Create an item in the collection the addon's seed declared.
+              -# Read it back.
+              -# Remove it.
+
+              @par Expected Results:
+              - All four steps succeed. A collection the server does not know
+                about refuses writes, so the first step failing means the
+                addon's seed never reached the server.
+        -->
+        <run name="seeded_collection">
+            <script name="seeded_collection">
+                <objective>
+                    Check the collection the addon's seed contributed.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+    </session>
+</package>
