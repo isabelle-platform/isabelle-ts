@@ -24,8 +24,11 @@ isabelle-ts/
 │   ├── sec/         What the security plugin adds, on a build that has it
 │   ├── fuzz/        Adversarial sweeps: parameters, bodies, filters, protocol
 │   ├── net/         Transport-level abuse driven from a Test Agent
-│   └── stress/      Parallel load, session churn, connection floods
-└── scripts/         run.sh, sut.sh and the usual TE helpers
+│   ├── stress/      Parallel load, session churn, connection floods
+│   └── addons/      External test subsets, generated (ADDONS)
+├── conf/addons/     Manifests naming where those subsets come from
+├── examples/addon/  The smallest complete addon
+└── scripts/         run.sh, sut.sh, addons.sh and the usual TE helpers
 ```
 
 ## Prerequisites
@@ -159,6 +162,34 @@ when the flavour calls for it. See `data-seed/README.md`.
 To build a flavour from a local plugin checkout rather than its published
 tag, drop a `<flavour>.dbg` next to the JSON; `conf/flavours/README.md` has
 the shape.
+
+## Addons
+
+A deployment usually has tests of its own: for its plugins, its collections,
+its data. An addon is such a group, living in a git repository or a directory
+outside this one and compiled into the suite as if it had always been part of
+it.
+
+```sh
+./scripts/run.sh docker guess --cfg=security --addon=midair
+```
+
+`conf/addons/<name>.json` says where the sources come from - a `url` and a
+`ref`, or a `path` for the one you are writing. An addon is
+`tests/` (a test package like `isabelle-ts/sec`) plus an optional
+`data-seed/` laid over the suite's own before the server starts.
+
+It is compiled into the suite rather than built beside it because every test
+needs the suite library - the HTTP client, the Isabelle Core helpers, the
+account and item plumbing - and a separate TE suite would have to carry a
+copy of all of it. `scripts/addons.sh` fetches the sources and generates the
+glue that makes the group part of the build; `isabelle-ts/addons/` is where
+it lands, and everything in it but the prologue is generated.
+
+Nothing is fetched, built or run unless something selects it: the group
+carries the `ADDONS` requirement, which every run without an addon filters
+out. `examples/addon` is the smallest complete one and
+`conf/addons/README.md` is the reference.
 
 ## Results
 
