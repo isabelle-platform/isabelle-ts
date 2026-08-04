@@ -91,6 +91,10 @@ package_dir = join_paths(mydir, 'setting')
 package_tests_c = []
 subdir('setting')
 
+package_dir = join_paths(mydir, 'sec')
+package_tests_c = []
+subdir('sec')
+
 package_dir = join_paths(mydir, 'fuzz')
 package_tests_c = []
 subdir('fuzz')

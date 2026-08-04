@@ -1,0 +1,263 @@
+<?xml version="1.0" ?>
+<package version="1.0">
+    <description>Security plugin tests</description>
+
+    <!-- @page isabelle-sec Security Plugin Tests
+          @objective Check what the security plugin adds to Isabelle Core:
+                     who may see an account, who may change a password, which
+                     identities may coexist, and the avatar routes.
+
+          @par Test Groups:
+          - @ref isabelle-sec-user_hiding - what a listing of the account
+            collection gives away
+          - @ref isabelle-sec-password_change - the password change challenge
+          - @ref isabelle-sec-unique_identity - logins and e-mails that
+            collide with an account that already exists
+          - @ref isabelle-sec-avatar - the avatar routes the plugin registers
+
+          @par Environment:
+          The whole group carries the @c SECURITY requirement, so it runs
+          only under a profile whose server was built with the plugin: the
+          `security` configuration, which is what selects
+          `conf/flavours/security.json`.
+          Against plain core these tests would be asking a server that has
+          never heard of the hooks they exercise, and the answers would say
+          nothing about either.
+
+          @par Notes:
+          - The hooks are wired in `data-seed/internals.js` and are inert
+            without the plugin, so both profiles share one seed.
+          - Every test provisions the accounts it needs and removes them
+            again. Nothing here edits a seeded account, because a password
+            change that stuck would take the rest of the run with it.
+    -->
+
+    <author mailto="maxim.menshikov@interpretica.io" />
+
+    <req id="SECURITY"/>
+
+    <session track_conf="silent">
+        <!-- @page isabelle-sec-prologue Security Group Prologue
+              @objective Confirm the server under test really carries the
+                         plugin.
+
+              @par Scenario:
+              -# Wait until the server answers.
+              -# Log in as the seeded regular user.
+              -# Read its own account back and check the stored password hash
+                 is not in the answer.
+
+              @par Expected Results:
+              - The hash is absent. Its presence means the tests below would
+                be run against plain core, where every one of them asks about
+                behaviour nobody implements; failing once here says that much
+                more clearly than five puzzling verdicts.
+        -->
+        <prologue>
+            <script name="prologue">
+                <objective>
+                    Prepare the security group environment.
+
+                    - Confirms the security plugin is loaded, by asking for
+                      something only the plugin removes.
+
+                    @md
+                </objective>
+            </script>
+        </prologue>
+
+        <!-- @page isabelle-sec-epilogue Security Group Epilogue
+              @objective Leave the account collection as the group found it.
+
+              @par Scenario:
+              -# Log in as the administrator.
+              -# Remove every account the group provisions, in case a test
+                 died before its own cleanup ran.
+        -->
+        <epilogue>
+            <script name="epilogue">
+                <objective>
+                    Finalize the security group environment.
+
+                    @md
+                </objective>
+            </script>
+        </epilogue>
+
+        <!-- @page isabelle-sec-user_hiding Account Visibility
+              @objective Check what the plugin lets a client learn about
+                         accounts other than its own.
+
+              @par Test Parameters:
+              | Parameter | Values       | Description                  |
+              |===========|==============|==============================|
+              | role      | admin / user | Which account makes the call |
+
+              @par Scenario:
+              -# Log in as the account named by the role parameter.
+              -# Read another account by identifier and check what comes back.
+              -# Read the caller's own account and check the credentials are
+                 not in it.
+              -# List the whole collection and check no listing entry carries
+                 an e-mail or a login.
+
+              @par Expected Results:
+              - role=user: the other account is not in the answer at all,
+                although the total count still admits it exists.
+              - role=admin: the other account is there.
+              - Both: no answer carries a password hash or a salt, not even
+                the caller's own, and no listing entry carries an e-mail.
+        -->
+        <run name="user_hiding">
+            <script name="user_hiding">
+                <objective>
+                    Check what a client may learn about other accounts.
+
+                    - Plain core redacts credentials from accounts that are
+                      not the caller's; the plugin goes further and removes
+                      the accounts themselves, and removes the credentials
+                      from the caller's own record too.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="role">
+                <value>admin</value>
+                <value>user</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-sec-password_change Password Change Challenge
+              @objective Check the challenge in front of a password change.
+
+              @par Test Parameters:
+              | Parameter | Values                                      | Description        |
+              |===========|=============================================|====================|
+              | scenario  | ok / wrong_old / mismatch / direct / foreign | What is submitted |
+
+              @par Scenario:
+              -# Provision an account and log in as it.
+              -# Submit the edit this iteration describes.
+              -# Check the server's answer.
+              -# Log in with the old password, and with the new one, to see
+                 which of them the account now has.
+
+              @par Expected Results:
+              - ok: accepted; the new password works and the old one stops.
+              - wrong_old: refused; the old password still works.
+              - mismatch: refused; the old password still works.
+              - direct: refused - a password may not be written as a plain
+                field, only through the challenge.
+              - foreign: refused - a logged-in account cannot set another
+                account's password without knowing the old one.
+        -->
+        <run name="password_change">
+            <script name="password_change">
+                <objective>
+                    Check the password change challenge.
+
+                    - The challenge is the only path to a stored password:
+                      writing the field directly is refused, and the old
+                      password has to be presented unless an administrator
+                      is doing the change.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="scenario">
+                <value>ok</value>
+                <value>wrong_old</value>
+                <value>mismatch</value>
+                <value>direct</value>
+                <value>foreign</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-sec-unique_identity Identity Uniqueness
+              @objective Check that two accounts cannot share a login or an
+                         e-mail, and that an account must have an e-mail at
+                         all.
+
+              @par Test Parameters:
+              | Parameter | Values                                     | Description         |
+              |===========|============================================|=====================|
+              | scenario  | fresh / dup_login / dup_email / empty_email | What is submitted  |
+
+              @par Scenario:
+              -# Provision the account the collisions are aimed at.
+              -# As the administrator, create the account this iteration
+                 describes.
+              -# Check the server's answer, and whether an account appeared.
+
+              @par Expected Results:
+              - fresh: created.
+              - dup_login, dup_email, empty_email: refused, and no account is
+                created.
+        -->
+        <run name="unique_identity">
+            <script name="unique_identity">
+                <objective>
+                    Check the uniqueness rule on logins and e-mails.
+
+                    - An e-mail is an identity here: it logs in, so a second
+                      account holding it is a second answer to the same
+                      credential.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="scenario">
+                <value>fresh</value>
+                <value>dup_login</value>
+                <value>dup_email</value>
+                <value>empty_email</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-sec-avatar Avatar Routes
+              @objective Check the routes the plugin registers, and who they
+                         answer.
+
+              @par Test Parameters:
+              | Parameter | Values                                                     | Description       |
+              |===========|============================================================|===================|
+              | scenario  | anonymous / own / other_as_user / other_as_admin / not_an_image | What is asked |
+
+              @par Scenario:
+              -# Log in as the account this iteration acts as, if any.
+              -# Upload or fetch an avatar as the scenario describes.
+              -# Check the answer.
+
+              @par Expected Results:
+              - anonymous: refused; the routes are not public.
+              - own: the upload is accepted and comes back as a PNG.
+              - other_as_user: refused - an account may not replace somebody
+                else's avatar.
+              - other_as_admin: accepted.
+              - not_an_image: refused, and nothing is stored.
+        -->
+        <run name="avatar">
+            <script name="avatar">
+                <objective>
+                    Check the avatar routes.
+
+                    - An upload is re-encoded rather than stored as it
+                      arrived, so what comes back is a PNG whatever went in.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="scenario">
+                <value>anonymous</value>
+                <value>own</value>
+                <value>other_as_user</value>
+                <value>other_as_admin</value>
+                <value>not_an_image</value>
+            </arg>
+        </run>
+    </session>
+</package>

@@ -5,3 +5,8 @@
 
 --tester-req=!LONG_TERM
 --tester-req=!ULTRA_LONG_TERM
+
+# The server this profile starts carries no plugins, so the tests that ask
+# what the security plugin does would be asking a server that has never heard
+# of it. They belong to run.conf.security.
+--tester-req=!SECURITY

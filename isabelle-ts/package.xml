@@ -118,6 +118,19 @@
             <package name="setting" />
         </run>
 
+        <!-- @page isabelle-sec Security Plugin Tests
+              @objective Check the behaviour the security plugin adds, on a
+                         server built with it. Carries the SECURITY
+                         requirement, so only the security profile runs it.
+              @see @ref isabelle-sec-user_hiding
+              @see @ref isabelle-sec-password_change
+              @see @ref isabelle-sec-unique_identity
+              @see @ref isabelle-sec-avatar
+        -->
+        <run>
+            <package name="sec" />
+        </run>
+
         <!-- @page isabelle-fuzz Fuzzing Tests
               @objective Throw everything that breaks parsers at the
                          endpoints and report what the server does with it.

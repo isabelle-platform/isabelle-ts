@@ -7,3 +7,6 @@
 # keeps it out of the default run is not filtered here. Everything else runs
 # too: a load test is only meaningful once the plain behaviour is known good.
 --tester-req=!ULTRA_LONG_TERM
+
+# Plain core here too - the plugin-specific group has its own profile.
+--tester-req=!SECURITY

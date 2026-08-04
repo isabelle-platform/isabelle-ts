@@ -301,7 +301,11 @@
           </test>
           <test name="user_exposure" type="script">
             <objective>Account collection exposure</objective>
-            <notes />
+            <notes>Fails under both profiles, and for two different reasons.
+                   Plain core exempts the record's owner from redaction, so a
+                   self-read carries the hash. The security plugin does strip
+                   the hash and the salt, but not the one-time code, which the
+                   test counts as credential material too.</notes>
             <iter result="FAILED">
               <notes />
               <results>
@@ -576,6 +580,107 @@
           </test>
           <test name="epilogue" type="script">
             <objective>Settings group epilogue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+        </iter>
+      </test>
+      <test name="sec" type="package">
+        <objective>Security plugin tests</objective>
+        <notes />
+        <iter result="PASSED">
+          <notes />
+          <test name="prologue" type="script">
+            <objective>Security group prologue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="user_hiding" type="script">
+            <objective>Account visibility</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="role">admin</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="role">user</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="password_change" type="script">
+            <objective>Password change challenge</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="scenario">ok</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">wrong_old</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">mismatch</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">direct</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">foreign</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="unique_identity" type="script">
+            <objective>Identity uniqueness</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="scenario">fresh</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">dup_login</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">dup_email</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">empty_email</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="avatar" type="script">
+            <objective>Avatar routes</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="scenario">anonymous</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">own</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">other_as_user</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">other_as_admin</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">not_an_image</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="epilogue" type="script">
+            <objective>Security group epilogue</objective>
             <notes />
             <iter result="PASSED">
               <notes />

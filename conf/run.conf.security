@@ -1,0 +1,10 @@
+--opts=device/localhost
+--script=env.localhost
+
+--opts=run.conf.common
+
+# The server under test is built with the security plugin - see
+# conf/flavours/security.json. That is what makes the SECURITY group
+# meaningful, so unlike every other profile this one does not filter it out.
+--tester-req=!LONG_TERM
+--tester-req=!ULTRA_LONG_TERM
