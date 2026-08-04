@@ -144,28 +144,35 @@ function sut_build() {
         fail "cannot build the ${ISABELLE_FLAVOUR} flavour of isabelle-core"
 }
 
-# Merge data-seed.<flavour>/internals.js into the seeded one.
+# Lay a directory over the seeded data.
 #
-# Hook names cost nothing on a server that has no plugin to answer them, so
-# they live in the shared seed. Routes do: `extra_route` makes the core
-# register the path, and a request that then finds no plugin comes back as
-# NotImplemented, which the response converter meets with todo!(). Anything
-# that only makes sense with the plugin loaded therefore lives in the
-# overlay.
+# Files other than internals.js are copied in, so an overlay can add a
+# collection, an account, or a settings object of its own; internals.js is
+# merged rather than copied, because it is the one file everything has an
+# opinion about - collections, hooks, routes - and a copy would silence
+# whatever the seed already said.
 #
-# Only the sections the overlay names are touched, one key at a time, so it
-# adds to the seed rather than replacing parts of it.
-function apply_seed_overlay() {
-    local overlay="${TS_TOPDIR}/data-seed.${ISABELLE_FLAVOUR}/internals.js"
+# Args: <directory>
+function apply_seed_dir() {
+    local overlay="$1"
 
-    [ -n "${ISABELLE_FLAVOUR}" ] || return 0
-    [ -f "${overlay}" ] || return 0
-
-    command -v python3 >/dev/null 2>&1 ||
-        fail "python3 is needed to apply ${overlay}"
+    [ -d "${overlay}" ] || return 0
 
     info "applying seed overlay ${overlay}"
-    python3 - "${DATADIR}/internals.js" "${overlay}" <<'PYEOF' ||
+
+    # Contents, not the directory itself. `find` rather than a glob so that
+    # an overlay carrying only dotfiles is not silently skipped.
+    find "${overlay}" -mindepth 1 -maxdepth 1 \
+         ! -name internals.js ! -name 'README*' \
+         -exec cp -R {} "${DATADIR}/" \; ||
+        fail "cannot copy ${overlay} over the seed"
+
+    [ -f "${overlay}/internals.js" ] || return 0
+
+    command -v python3 >/dev/null 2>&1 ||
+        fail "python3 is needed to merge ${overlay}/internals.js"
+
+    python3 - "${DATADIR}/internals.js" "${overlay}/internals.js" <<'PYEOF' ||
 import json
 import sys
 
@@ -187,7 +194,27 @@ for section, entries in overlay.items():
 with open(base_path, "w") as f:
     json.dump(base, f, indent="\t")
 PYEOF
-        fail "cannot apply the seed overlay ${overlay}"
+        fail "cannot merge ${overlay}/internals.js into the seed"
+}
+
+# Lay every overlay this run calls for over the seeded data.
+#
+# The flavour's own overlay goes first: it describes the server, and an addon
+# that has an opinion about the same key is the more specific of the two.
+# Addon seeds arrive through TE_ISABELLE_ADDON_SEEDS, one directory per line,
+# which is what scripts/addons.sh reports and run.sh passes on.
+function apply_seed_overlays() {
+    local seed
+
+    [ -z "${ISABELLE_FLAVOUR}" ] ||
+        apply_seed_dir "${TS_TOPDIR}/data-seed.${ISABELLE_FLAVOUR}"
+
+    [ -n "${TE_ISABELLE_ADDON_SEEDS:-}" ] || return 0
+
+    while IFS= read -r seed ; do
+        [ -n "${seed}" ] || continue
+        apply_seed_dir "${seed}"
+    done <<< "${TE_ISABELLE_ADDON_SEEDS}"
 }
 
 function sut_start() {
@@ -215,7 +242,7 @@ function sut_start() {
     mkdir -p "${RUNDIR}"
     cp -R "${TS_TOPDIR}/data-seed" "${DATADIR}"
     rm -f "${DATADIR}/README.md"
-    apply_seed_overlay
+    apply_seed_overlays
 
     info "starting ${ISABELLE_BIN} on ${ISABELLE_HOST}:${ISABELLE_PORT}" \
          "(flavour: ${ISABELLE_FLAVOUR:-none})"
