@@ -345,18 +345,32 @@ main(int argc, char **argv)
             if (!url_param(location, "state", state, sizeof(state)))
                 TEST_VERDICT("The authorization request carried no state");
 
+            /*
+             * Carrying the provider's own refusal rather than a made-up
+             * code, because that is what makes the answer tell us *which*
+             * check turned it away. A callback the server accepts as this
+             * browser's would be passed on as `denied`; one it does not is
+             * turned away before the error is so much as looked at. A code
+             * would not distinguish them - a made-up one fails at the token
+             * endpoint, and the answer is the same `failed` either way.
+             */
             TEST_STEP("Deliver its callback to a different one");
             snprintf(path, sizeof(path),
-                     "/auth/google/callback?code=made-up&state=%s", state);
+                     "/auth/google/callback?error=access_denied&state=%s",
+                     state);
             CHECK_RC(tsapi_http_get(&stranger, path, &resp));
             CHECK_RC(tsapi_http_header(&resp, "location", location,
                                        sizeof(location)));
             RING("Sent to: %s", location);
 
-            TEST_STEP("Nobody is signed in by somebody else's callback");
+            TEST_STEP("It is turned away before it is even read");
             if (strstr(location, "auth_error=") == NULL)
                 TEST_VERDICT("A callback delivered to another browser was "
                              "not refused");
+            if (strstr(location, "auth_error=denied") != NULL)
+                TEST_VERDICT("A callback delivered to another browser was "
+                             "acted on as if that browser had started the "
+                             "sign-in");
 
             tsapi_http_resp_free(&resp);
             CHECK_RC(tsapi_http_get(&stranger, "/is_logged_in", &resp));
