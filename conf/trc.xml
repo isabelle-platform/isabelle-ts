@@ -316,6 +316,114 @@
               </results>
             </iter>
           </test>
+          <test name="oauth_config" type="script">
+            <objective>Configuring an identity provider</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="scenario">anonymous</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">non_admin</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">empty</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">incomplete</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">round_trip</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">blank_keeps</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">forget</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">unknown</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="oauth_flow" type="script">
+            <objective>Starting a provider sign-in and coming back</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="scenario">unknown_provider</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">unconfigured</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">start</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">next_confined</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">stray_callback</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">state_once</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">no_cookie</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">denied</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="ldap_config" type="script">
+            <objective>Configuring a directory to sign in against</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="scenario">plaintext_refused</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">plaintext_allowed</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">filter_without_user</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">no_way_to_find</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">round_trip</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">blank_keeps</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">not_a_provider</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">forget</arg>
+              <notes />
+            </iter>
+          </test>
           <test name="epilogue" type="script">
             <objective>Authentication group epilogue</objective>
             <notes />

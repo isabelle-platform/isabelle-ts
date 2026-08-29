@@ -18,6 +18,11 @@
           - @ref isabelle-auth-identity_confusion - logins that squat on
             somebody else's e-mail
           - @ref isabelle-auth-registration - self-registration
+          - @ref isabelle-auth-oauth_config - configuring an identity
+            provider
+          - @ref isabelle-auth-oauth_flow - starting a provider sign-in and
+            coming back from one
+          - @ref isabelle-auth-ldap_config - configuring a directory
 
           @par Notes:
           - The accounts used here are seeded by `scripts/sut.sh` from
@@ -479,5 +484,194 @@
                 </objective>
             </script>
         </run>
+
+        <!-- @page isabelle-auth-oauth_config Identity Provider Configuration
+              @objective Check who may configure an identity provider, what
+                         the configuration gives back, and that saving a form
+                         cannot erase a secret the form was never shown.
+
+              @par Test Parameters:
+              | Parameter | Values                                                                     | Description        |
+              |===========|============================================================================|====================|
+              | scenario  | anonymous / non_admin / empty / incomplete / round_trip / blank_keeps / forget / unknown | What to check |
+
+              @par Scenario:
+              -# Establish the caller the iteration needs.
+              -# Read and write `/auth/config`, and read `/auth/providers`.
+              -# Check the answers, and that nothing is stored that should
+                 not be.
+
+              @par Expected Results:
+              - anonymous, non_admin: both reading and writing are refused,
+                and the refused write did not happen anyway.
+              - empty: both providers are described, neither configured.
+              - incomplete: a provider missing its secret is refused, the
+                refusal names the field, and nothing is stored.
+              - round_trip: the client id comes back, the secret never does,
+                and `has_secret` says there is one.
+              - blank_keeps: saving with an empty secret box changes the
+                visible field and leaves the stored secret alone.
+              - forget: removing a provider stops it being offered, and
+                removing it twice is not an error.
+              - unknown: a provider this core does not have is refused, and
+                has no flow to start.
+        -->
+        <run name="oauth_config">
+            <script name="oauth_config">
+                <objective>
+                    Configuring an identity provider.
+
+                    - A client secret must never be returned by any endpoint,
+                      and an empty secret box on a form that was never shown
+                      one means "unchanged", not "delete".
+                    - A provider exists for a deployment exactly when its
+                      configuration does, so removing it is how it is
+                      switched off.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="scenario">
+                <value>anonymous</value>
+                <value>non_admin</value>
+                <value>empty</value>
+                <value>incomplete</value>
+                <value>round_trip</value>
+                <value>blank_keeps</value>
+                <value>forget</value>
+                <value>unknown</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-auth-oauth_flow Identity Provider Sign-in
+              @objective Check our half of a provider sign-in: where the
+                         browser is sent, what a state parameter is worth,
+                         and what a callback nobody asked for achieves.
+
+              @par Test Parameters:
+              | Parameter | Values                                                                                  | Description   |
+              |===========|=========================================================================================|===============|
+              | scenario  | unknown_provider / unconfigured / start / next_confined / stray_callback / state_once / no_cookie / denied | What to check |
+
+              @par Scenario:
+              -# Configure a provider where the iteration needs one.
+              -# Start a sign-in and read the redirect.
+              -# Deliver a callback — well-formed, replayed, or to the wrong
+                 browser — and read where it sends the caller.
+
+              @par Expected Results:
+              - unknown_provider: 404 from both the start and the callback.
+              - unconfigured: the browser goes back where it came from with
+                `auth_error`, and the provider is never contacted.
+              - start: the redirect goes to the provider as an authorization
+                request naming the configured client, bound to this attempt
+                by a state, a nonce and a PKCE challenge, carrying no secret,
+                and two attempts get two different states.
+              - next_confined: a destination pointing off this site is not
+                used.
+              - stray_callback: refused, and establishes no session.
+              - state_once: a state is accepted once; the second use is
+                refused.
+              - no_cookie: a callback delivered to a browser that did not
+                start the flow is refused and signs nobody in.
+              - denied: the provider's refusal is passed on, and the browser
+                still goes where it was going.
+
+              @par Notes:
+              - Nothing here contacts Google or Apple. The exchange with the
+                provider is theirs; this is the half that is ours.
+        -->
+        <run name="oauth_flow">
+            <script name="oauth_flow">
+                <objective>
+                    Starting a provider sign-in, and coming back from one.
+
+                    - A state is single-use and tied to the browser that
+                      started the flow, which is what stops a callback
+                      delivered to somebody else from signing them in.
+                    - The destination a caller asks to be returned to is
+                      confined to this site, or a sign-in would be the most
+                      convincing open redirect there is.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="scenario">
+                <value>unknown_provider</value>
+                <value>unconfigured</value>
+                <value>start</value>
+                <value>next_confined</value>
+                <value>stray_callback</value>
+                <value>state_once</value>
+                <value>no_cookie</value>
+                <value>denied</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-auth-ldap_config Directory Configuration
+              @objective Check what the server agrees to store as a directory
+                         to sign people in against.
+
+              @par Test Parameters:
+              | Parameter | Values                                                                                            | Description   |
+              |===========|===================================================================================================|===============|
+              | scenario  | plaintext_refused / plaintext_allowed / filter_without_user / no_way_to_find / round_trip / blank_keeps / not_a_provider / forget | What to check |
+
+              @par Scenario:
+              -# Log in as an administrator and remove any directory.
+              -# Store a configuration through `/auth/config`.
+              -# Read it back, or read `/auth/providers`.
+
+              @par Expected Results:
+              - plaintext_refused: a plain `ldap://` is refused, and the
+                refusal says the password would cross it in clear.
+              - plaintext_allowed: the same configuration is accepted once
+                the network has been declared trusted, and the decision is
+                visible afterwards.
+              - filter_without_user: a filter with no `%u` is refused.
+              - no_way_to_find: neither a search nor a template is refused.
+              - round_trip: the settings come back, the service account
+                password does not.
+              - blank_keeps: an empty password box leaves the stored password
+                alone.
+              - not_a_provider: the directory is not offered as a sign-in
+                button and has no flow to start.
+              - forget: removing it leaves nothing behind.
+
+              @par Notes:
+              - No directory is contacted. What is checked is the point at
+                which a configuration that could never work is refused.
+        -->
+        <run name="ldap_config">
+            <script name="ldap_config">
+                <objective>
+                    Configuring a directory.
+
+                    - A configuration that could never match anybody, or that
+                      would send passwords in clear without anyone having said
+                      so, is refused when it is saved rather than weeks later
+                      when somebody first tries to sign in.
+                    - The service account password follows the same rule every
+                      other secret does: never returned, and not erased by a
+                      form that was never shown it.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="scenario">
+                <value>plaintext_refused</value>
+                <value>plaintext_allowed</value>
+                <value>filter_without_user</value>
+                <value>no_way_to_find</value>
+                <value>round_trip</value>
+                <value>blank_keeps</value>
+                <value>not_a_provider</value>
+                <value>forget</value>
+            </arg>
+        </run>
+
     </session>
 </package>

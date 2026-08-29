@@ -13,6 +13,9 @@ tests = [
     'registration',
     'otp_lifecycle',
     'user_exposure',
+    'oauth_config',
+    'oauth_flow',
+    'ldap_config',
 ]
 
 foreach test : tests
