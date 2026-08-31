@@ -111,7 +111,7 @@ main(int argc, char **argv)
     base_created = TRUE;
 
     TEST_STEP("Create the account this iteration describes");
-    CHECK_RC(te_string_append(&item,
+    CHECK_RC(tsapi_str_append(&item,
                               "{\"strs\":{\"name\":\"%s\",\"login\":\"%s\","
                               "\"email\":\"%s\"},\"bools\":%s}",
                               login, login, email, SEC_PLAIN_ROLE));

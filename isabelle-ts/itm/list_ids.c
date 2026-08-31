@@ -89,7 +89,7 @@ main(int argc, char **argv)
     switch (mode)
     {
         case ITM_IDS_SUBSET:
-            CHECK_RC(te_string_append(&query,
+            CHECK_RC(tsapi_str_append(&query,
                                       "id_list[]=%" PRIu64 "&id_list[]=%"
                                       PRIu64, ids[0], ids[2]));
             expect_items = 2;
@@ -98,7 +98,7 @@ main(int argc, char **argv)
 
         case ITM_IDS_MISSING:
             /* The count must describe what exists, not what was asked for. */
-            CHECK_RC(te_string_append(&query,
+            CHECK_RC(tsapi_str_append(&query,
                                       "id_list[]=%" PRIu64
                                       "&id_list[]=999999", ids[1]));
             expect_items = 1;
@@ -106,7 +106,7 @@ main(int argc, char **argv)
             break;
 
         case ITM_IDS_PAGED:
-            CHECK_RC(te_string_append(&query,
+            CHECK_RC(tsapi_str_append(&query,
                                       "id_list[]=%" PRIu64 "&id_list[]=%"
                                       PRIu64 "&id_list[]=%" PRIu64
                                       "&skip=1&limit=1",
@@ -121,7 +121,7 @@ main(int argc, char **argv)
              * client library produces on its own, so both have to select the
              * same items rather than one of them quietly selecting none.
              */
-            CHECK_RC(te_string_append(&query,
+            CHECK_RC(tsapi_str_append(&query,
                                       "id_list[0]=%" PRIu64 "&id_list[1]=%"
                                       PRIu64, ids[0], ids[2]));
             expect_items = 2;
@@ -129,7 +129,7 @@ main(int argc, char **argv)
             break;
 
         case ITM_IDS_BAD_VALUE:
-            CHECK_RC(te_string_append(&query, "id_list[]=abc"));
+            CHECK_RC(tsapi_str_append(&query, "id_list[]=abc"));
             expect_items = 0;
             expect_total = 0;
             expect_accepted = FALSE;

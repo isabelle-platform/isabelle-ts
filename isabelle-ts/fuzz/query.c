@@ -119,7 +119,7 @@ main(int argc, char **argv)
              * parameter so the request reaches the handler rather than
              * being turned away for naming nothing.
              */
-            CHECK_RC(te_string_append(&path, "%s?collection=%s&%s=", route,
+            CHECK_RC(tsapi_str_append(&path, "%s?collection=%s&%s=", route,
                                       tsapi_core_collection(),
                                       fuzz_params[param]));
             CHECK_RC(tsapi_url_encode(tsapi_fuzz_value(value), &path));
@@ -150,10 +150,10 @@ main(int argc, char **argv)
         char            desc[TSAPI_FUZZ_CASE_LEN];
         te_errno        rc;
 
-        CHECK_RC(te_string_append(&path, "%s?collection=%s&", route,
+        CHECK_RC(tsapi_str_append(&path, "%s?collection=%s&", route,
                                   tsapi_core_collection()));
         CHECK_RC(tsapi_fuzz_random(&path, (size_t)rand_range(1, 24)));
-        CHECK_RC(te_string_append(&path, "="));
+        CHECK_RC(tsapi_str_append(&path, "="));
         CHECK_RC(tsapi_fuzz_random(&path, (size_t)rand_range(1, 64)));
 
         snprintf(desc, sizeof(desc), "%.400s", path.ptr);

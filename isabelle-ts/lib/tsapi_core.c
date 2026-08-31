@@ -304,13 +304,13 @@ tsapi_item_query(te_string *query, const char *collection, uint64_t id,
 {
     te_errno rc;
 
-    rc = te_string_append(query, "collection=");
+    rc = tsapi_str_append(query, "collection=");
     if (rc == 0)
         rc = tsapi_url_encode(collection, query);
     if (rc == 0)
-        rc = te_string_append(query, "&merge=%s", merge ? "true" : "false");
+        rc = tsapi_str_append(query, "&merge=%s", merge ? "true" : "false");
     if (rc == 0 && id != UINT64_MAX)
-        rc = te_string_append(query, "&id=%" PRIu64, id);
+        rc = tsapi_str_append(query, "&id=%" PRIu64, id);
 
     return rc;
 }
@@ -324,7 +324,7 @@ tsapi_core_item_add(tsapi_session *sess, const char *collection,
     te_string        path = TE_STRING_INIT;
     te_errno         rc;
 
-    rc = te_string_append(&path, "/itm/edit?");
+    rc = tsapi_str_append(&path, "/itm/edit?");
     if (rc == 0)
         rc = tsapi_item_query(&path, collection, UINT64_MAX, FALSE);
 
@@ -371,7 +371,7 @@ tsapi_core_item_edit_result(tsapi_session *sess, const char *collection,
     te_string        path = TE_STRING_INIT;
     te_errno         rc;
 
-    rc = te_string_append(&path, "/itm/edit?");
+    rc = tsapi_str_append(&path, "/itm/edit?");
     if (rc == 0)
         rc = tsapi_item_query(&path, collection, id, merge);
 
@@ -418,7 +418,7 @@ tsapi_core_item_del(tsapi_session *sess, const char *collection, uint64_t id)
     te_string       path = TE_STRING_INIT;
     te_errno        rc;
 
-    rc = te_string_append(&path, "/itm/del?");
+    rc = tsapi_str_append(&path, "/itm/del?");
     if (rc == 0)
         rc = tsapi_item_query(&path, collection, id, FALSE);
 
@@ -445,11 +445,11 @@ tsapi_core_item_list(tsapi_session *sess, const char *collection,
     te_string path = TE_STRING_INIT;
     te_errno  rc;
 
-    rc = te_string_append(&path, "/itm/list?collection=");
+    rc = tsapi_str_append(&path, "/itm/list?collection=");
     if (rc == 0)
         rc = tsapi_url_encode(collection, &path);
     if (rc == 0 && query != NULL && *query != '\0')
-        rc = te_string_append(&path, "&%s", query);
+        rc = tsapi_str_append(&path, "&%s", query);
 
     if (rc == 0)
         rc = tsapi_http_get(sess, path.ptr, resp);
@@ -516,7 +516,7 @@ tsapi_core_user_add(tsapi_session *sess, const char *login, const char *email,
     te_string item = TE_STRING_INIT;
     te_errno  rc;
 
-    rc = te_string_append(&item,
+    rc = tsapi_str_append(&item,
                           "{\"strs\":{\"name\":\"%s\",\"login\":\"%s\","
                           "\"email\":\"%s\",\"password\":\"%s\"},"
                           "\"bools\":%s}",
@@ -550,10 +550,10 @@ tsapi_core_user_find(tsapi_session *sess, const char *login, uint64_t *id)
     size_t          num = 0;
     te_errno        rc;
 
-    rc = te_string_append(&filter, "{\"strs.login\":{\"$eq\":\"%s\"}}",
+    rc = tsapi_str_append(&filter, "{\"strs.login\":{\"$eq\":\"%s\"}}",
                           login);
     if (rc == 0)
-        rc = te_string_append(&query, "filter=");
+        rc = tsapi_str_append(&query, "filter=");
     if (rc == 0)
         rc = tsapi_url_encode(filter.ptr, &query);
 
@@ -712,4 +712,90 @@ tsapi_core_item_get(tsapi_session *sess, const char *collection, uint64_t id,
     snprintf(query, sizeof(query), "id=%" PRIu64, id);
 
     return tsapi_core_item_list(sess, collection, query, resp);
+}
+
+te_errno
+tsapi_core_token_issue(tsapi_session *sess, const char *name,
+                       const char *scopes, char *token, size_t len)
+{
+    tsapi_http_resp resp = TSAPI_HTTP_RESP_INIT;
+    te_string       body = TE_STRING_INIT;
+    te_errno        rc;
+
+    if (len > 0)
+        token[0] = '\0';
+
+    rc = tsapi_str_append(&body,
+                          "{\"name\":\"%s\",\"scopes\":%s,\"expires_days\":0}",
+                          name, scopes);
+    if (rc == 0)
+        rc = tsapi_http_post_json(sess, "/api_token/issue", body.ptr, &resp);
+
+    if (rc == 0)
+    {
+        if (resp.status == 403)
+            rc = TE_RC(TE_TAPI, TE_EACCES);
+        else if (resp.status != 200)
+            rc = TE_RC(TE_TAPI, TE_EFAIL);
+    }
+
+    if (rc == 0)
+        rc = tsapi_json_str(&resp, "token", token, len);
+
+    tsapi_http_resp_free(&resp);
+    te_string_free(&body);
+
+    return rc;
+}
+
+te_errno
+tsapi_core_token_call(tsapi_session *sess, const char *token,
+                      const char *method, const char *path,
+                      tsapi_http_resp *resp)
+{
+    tsapi_http_field header;
+    te_string        value = TE_STRING_INIT;
+    te_errno         rc;
+
+    rc = tsapi_str_append(&value, "Bearer %s", token);
+    if (rc != 0)
+        return rc;
+
+    header.name = "Authorization";
+    header.value = value.ptr;
+
+    rc = tsapi_http_request(sess, method, path, &header, 1, NULL, NULL, 0,
+                            resp);
+
+    te_string_free(&value);
+
+    return rc;
+}
+
+te_errno
+tsapi_core_token_revoke(tsapi_session *sess, uint64_t id)
+{
+    tsapi_http_resp resp = TSAPI_HTTP_RESP_INIT;
+    te_string       body = TE_STRING_INIT;
+    te_errno        rc;
+
+    rc = tsapi_str_append(&body, "{\"id\":%" PRIu64 "}", id);
+    if (rc == 0)
+        rc = tsapi_http_post_json(sess, "/api_token/revoke", body.ptr, &resp);
+
+    if (rc == 0 && resp.status != 200)
+        rc = TE_RC(TE_TAPI, TE_EFAIL);
+
+    tsapi_http_resp_free(&resp);
+    te_string_free(&body);
+
+    return rc;
+}
+
+uint64_t
+tsapi_core_token_id(const char *token)
+{
+    const char *digits = strchr(token, '_');
+
+    return digits == NULL ? 0 : strtoull(digits + 1, NULL, 10);
 }

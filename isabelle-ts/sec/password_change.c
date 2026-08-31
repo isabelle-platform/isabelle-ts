@@ -172,7 +172,7 @@ main(int argc, char **argv)
     switch (scenario)
     {
         case SEC_PW_OK:
-            CHECK_RC(te_string_append(&item,
+            CHECK_RC(tsapi_str_append(&item,
                                       "{\"strs\":{\"__password\":\"%s\","
                                       "\"__new_password1\":\"%s\","
                                       "\"__new_password2\":\"%s\"}}",
@@ -182,7 +182,7 @@ main(int argc, char **argv)
 
         case SEC_PW_WRONG_OLD:
         case SEC_PW_FOREIGN:
-            CHECK_RC(te_string_append(&item,
+            CHECK_RC(tsapi_str_append(&item,
                                       "{\"strs\":{\"__password\":\"%s\","
                                       "\"__new_password1\":\"%s\","
                                       "\"__new_password2\":\"%s\"}}",
@@ -191,7 +191,7 @@ main(int argc, char **argv)
             break;
 
         case SEC_PW_MISMATCH:
-            CHECK_RC(te_string_append(&item,
+            CHECK_RC(tsapi_str_append(&item,
                                       "{\"strs\":{\"__password\":\"%s\","
                                       "\"__new_password1\":\"%s\","
                                       "\"__new_password2\":\"%s\"}}",
@@ -205,7 +205,7 @@ main(int argc, char **argv)
              * a name. If this went through, the challenge would be a detour
              * rather than a gate.
              */
-            CHECK_RC(te_string_append(&item,
+            CHECK_RC(tsapi_str_append(&item,
                                       "{\"strs\":{\"password\":\"%s\"}}",
                                       SEC_NEW_PASSWORD));
             break;

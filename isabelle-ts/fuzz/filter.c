@@ -172,7 +172,7 @@ main(int argc, char **argv)
                 filter = generated.ptr;
             }
 
-            CHECK_RC(te_string_append(&query, "filter="));
+            CHECK_RC(tsapi_str_append(&query, "filter="));
             CHECK_RC(tsapi_url_encode(filter, &query));
 
             snprintf(desc, sizeof(desc), "filter=%.400s", filter);

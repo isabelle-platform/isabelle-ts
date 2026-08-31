@@ -569,27 +569,27 @@ tsapi_http_request(tsapi_session *sess, const char *method, const char *path,
 
     resp->status = 0;
 
-    rc = te_string_append(&req, "%s %s HTTP/1.1\r\n", method, path);
+    rc = tsapi_str_append(&req, "%s %s HTTP/1.1\r\n", method, path);
     if (rc == 0)
-        rc = te_string_append(&req, "Host: %s:%u\r\n", tsapi_core_host(),
+        rc = tsapi_str_append(&req, "Host: %s:%u\r\n", tsapi_core_host(),
                               (unsigned int)tsapi_core_port());
     if (rc == 0)
-        rc = te_string_append(&req, "Connection: close\r\n");
+        rc = tsapi_str_append(&req, "Connection: close\r\n");
     if (rc == 0)
-        rc = te_string_append(&req, "User-Agent: isabelle-ts\r\n");
+        rc = tsapi_str_append(&req, "User-Agent: isabelle-ts\r\n");
 
     for (i = 0; rc == 0 && i < headers_num; i++)
-        rc = te_string_append(&req, "%s: %s\r\n", headers[i].name,
+        rc = tsapi_str_append(&req, "%s: %s\r\n", headers[i].name,
                               headers[i].value);
 
     if (rc == 0 && sess != NULL && sess->cookie[0] != '\0')
-        rc = te_string_append(&req, "Cookie: %s\r\n", sess->cookie);
+        rc = tsapi_str_append(&req, "Cookie: %s\r\n", sess->cookie);
 
     if (rc == 0 && body_type != NULL)
-        rc = te_string_append(&req, "Content-Type: %s\r\n", body_type);
+        rc = tsapi_str_append(&req, "Content-Type: %s\r\n", body_type);
 
     if (rc == 0)
-        rc = te_string_append(&req, "Content-Length: %zu\r\n\r\n",
+        rc = tsapi_str_append(&req, "Content-Length: %zu\r\n\r\n",
                               body == NULL ? 0 : body_len);
 
     if (rc == 0 && body != NULL && body_len > 0)
@@ -752,30 +752,30 @@ tsapi_http_build_form(te_string *out, tsapi_session *sess, const char *path,
 
     for (i = 0; rc == 0 && i < fields_num; i++)
     {
-        rc = te_string_append(&body,
+        rc = tsapi_str_append(&body,
                               "--" TSAPI_BOUNDARY "\r\n"
                               "Content-Disposition: form-data; name=\"%s\"\r\n"
                               "\r\n%s\r\n",
                               fields[i].name, fields[i].value);
     }
     if (rc == 0)
-        rc = te_string_append(&body, "--" TSAPI_BOUNDARY "--\r\n");
+        rc = tsapi_str_append(&body, "--" TSAPI_BOUNDARY "--\r\n");
 
     if (rc == 0)
-        rc = te_string_append(out, "POST %s HTTP/1.1\r\n", path);
+        rc = tsapi_str_append(out, "POST %s HTTP/1.1\r\n", path);
     if (rc == 0)
-        rc = te_string_append(out, "Host: %s:%u\r\n", tsapi_core_host(),
+        rc = tsapi_str_append(out, "Host: %s:%u\r\n", tsapi_core_host(),
                               (unsigned int)tsapi_core_port());
     if (rc == 0)
-        rc = te_string_append(out, "Connection: close\r\n");
+        rc = tsapi_str_append(out, "Connection: close\r\n");
     if (rc == 0 && sess != NULL && sess->cookie[0] != '\0')
-        rc = te_string_append(out, "Cookie: %s\r\n", sess->cookie);
+        rc = tsapi_str_append(out, "Cookie: %s\r\n", sess->cookie);
     if (rc == 0)
-        rc = te_string_append(out,
+        rc = tsapi_str_append(out,
                               "Content-Type: multipart/form-data; "
                               "boundary=" TSAPI_BOUNDARY "\r\n");
     if (rc == 0)
-        rc = te_string_append(out, "Content-Length: %zu\r\n\r\n", body.len);
+        rc = tsapi_str_append(out, "Content-Length: %zu\r\n\r\n", body.len);
     if (rc == 0)
         rc = te_string_append_buf(out, body.ptr, body.len);
 
@@ -852,7 +852,7 @@ tsapi_http_post_form(tsapi_session *sess, const char *path,
 
     for (i = 0; rc == 0 && i < fields_num; i++)
     {
-        rc = te_string_append(&body,
+        rc = tsapi_str_append(&body,
                               "--" TSAPI_BOUNDARY "\r\n"
                               "Content-Disposition: form-data; name=\"%s\"\r\n"
                               "\r\n%s\r\n",
@@ -860,7 +860,7 @@ tsapi_http_post_form(tsapi_session *sess, const char *path,
     }
 
     if (rc == 0)
-        rc = te_string_append(&body, "--" TSAPI_BOUNDARY "--\r\n");
+        rc = tsapi_str_append(&body, "--" TSAPI_BOUNDARY "--\r\n");
 
     if (rc == 0)
     {
@@ -889,7 +889,7 @@ tsapi_http_post_upload(tsapi_session *sess, const char *path,
 
     if (item_json != NULL)
     {
-        rc = te_string_append(&body,
+        rc = tsapi_str_append(&body,
                               "--" TSAPI_BOUNDARY "\r\n"
                               "Content-Disposition: form-data; "
                               "name=\"item\"\r\n"
@@ -905,7 +905,7 @@ tsapi_http_post_upload(tsapi_session *sess, const char *path,
      */
     if (rc == 0)
     {
-        rc = te_string_append(&body,
+        rc = tsapi_str_append(&body,
                               "--" TSAPI_BOUNDARY "\r\n"
                               "Content-Disposition: form-data; name=\"%s\"; "
                               "filename=\"%s\"\r\n"
@@ -916,7 +916,7 @@ tsapi_http_post_upload(tsapi_session *sess, const char *path,
     if (rc == 0 && len != 0)
         rc = te_string_append_buf(&body, data, len);
     if (rc == 0)
-        rc = te_string_append(&body, "\r\n--" TSAPI_BOUNDARY "--\r\n");
+        rc = tsapi_str_append(&body, "\r\n--" TSAPI_BOUNDARY "--\r\n");
 
     if (rc == 0)
     {
@@ -1198,7 +1198,7 @@ tsapi_url_encode(const char *value, te_string *out)
         if (isalnum((unsigned char)*p) || strchr(unreserved, *p) != NULL)
             rc = te_string_append_buf(out, p, 1);
         else
-            rc = te_string_append(out, "%%%02X", (unsigned char)*p);
+            rc = tsapi_str_append(out, "%%%02X", (unsigned char)*p);
     }
 
     return rc;

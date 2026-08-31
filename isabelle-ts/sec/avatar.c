@@ -81,7 +81,7 @@ avatar_get(tsapi_session *sess, const char *id, tsapi_http_resp *resp)
     te_string path = TE_STRING_INIT;
     te_errno  rc;
 
-    rc = te_string_append(&path, "/avatar?id=%s", id);
+    rc = tsapi_str_append(&path, "/avatar?id=%s", id);
     if (rc == 0)
         rc = tsapi_http_get(sess, path.ptr, resp);
 
@@ -108,7 +108,7 @@ avatar_put(tsapi_session *sess, const char *id, const void *data, size_t len,
     te_string path = TE_STRING_INIT;
     te_errno  rc;
 
-    rc = te_string_append(&path, "/avatar/upload?id=%s", id);
+    rc = tsapi_str_append(&path, "/avatar/upload?id=%s", id);
     if (rc == 0)
     {
         rc = tsapi_http_post_upload(sess, path.ptr, NULL, SEC_UPLOAD_FIELD,

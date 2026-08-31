@@ -156,7 +156,7 @@ main(int argc, char **argv)
         te_errno        rc;
 
         /* Every template takes the host at most three times. */
-        CHECK_RC(te_string_append(&request, fuzz_requests[i].request, host,
+        CHECK_RC(tsapi_str_append(&request, fuzz_requests[i].request, host,
                                   host, host));
 
         snprintf(desc, sizeof(desc), "%s", fuzz_requests[i].name);
@@ -197,12 +197,12 @@ main(int argc, char **argv)
         unsigned int    n;
         te_errno        rc;
 
-        CHECK_RC(te_string_append(&request,
+        CHECK_RC(tsapi_str_append(&request,
                                   "GET /is_logged_in HTTP/1.1\r\nHost: %s\r\n"
                                   "X-Long: ", host));
         for (n = 0; n < long_header_len; n++)
-            CHECK_RC(te_string_append(&request, "A"));
-        CHECK_RC(te_string_append(&request, "\r\nConnection: close\r\n\r\n"));
+            CHECK_RC(tsapi_str_append(&request, "A"));
+        CHECK_RC(tsapi_str_append(&request, "\r\nConnection: close\r\n\r\n"));
 
         rc = tsapi_http_raw(request.ptr, request.len, &resp);
         if (rc != 0)
@@ -227,10 +227,10 @@ main(int argc, char **argv)
         unsigned int    n;
         te_errno        rc;
 
-        CHECK_RC(te_string_append(&request, "GET /is_logged_in?x="));
+        CHECK_RC(tsapi_str_append(&request, "GET /is_logged_in?x="));
         for (n = 0; n < 8192; n++)
-            CHECK_RC(te_string_append(&request, "B"));
-        CHECK_RC(te_string_append(&request,
+            CHECK_RC(tsapi_str_append(&request, "B"));
+        CHECK_RC(tsapi_str_append(&request,
                                   " HTTP/1.1\r\nHost: %s\r\n"
                                   "Connection: close\r\n\r\n", host));
 

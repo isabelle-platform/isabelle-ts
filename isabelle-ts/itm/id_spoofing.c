@@ -70,7 +70,7 @@ main(int argc, char **argv)
                                  "{\"strs\":{\"name\":\"ts-decoy\"}}",
                                  &decoy));
 
-    CHECK_RC(te_string_append(&body,
+    CHECK_RC(tsapi_str_append(&body,
                               "{\"id\":%" PRIu64 ",\"strs\":"
                               "{\"name\":\"ts-spoofed\"}}", victim));
     RING("Item body: %s", body.ptr);

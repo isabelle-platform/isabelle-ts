@@ -143,7 +143,7 @@ main(int argc, char **argv)
     CHECK_RC(rcf_rpc_server_create(tsapi_core_ta(), "pco_slow_read", &pco));
     CHECK_RC(tsapi_core_sockaddr(&addr));
 
-    CHECK_RC(te_string_append(&request,
+    CHECK_RC(tsapi_str_append(&request,
                               "GET /itm/list?collection=%s&sort_key=id "
                               "HTTP/1.1\r\nHost: %s:%u\r\nCookie: %s\r\n"
                               "Connection: close\r\n\r\n",

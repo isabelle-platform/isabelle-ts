@@ -116,13 +116,13 @@ main(int argc, char **argv)
 
     if (filter_json != NULL)
     {
-        CHECK_RC(te_string_append(&query, "filter="));
+        CHECK_RC(tsapi_str_append(&query, "filter="));
         CHECK_RC(tsapi_url_encode(filter_json, &query));
         RING("Filter: %s", filter_json);
     }
     if (sort_key != NULL)
     {
-        CHECK_RC(te_string_append(&query, "sort_key="));
+        CHECK_RC(tsapi_str_append(&query, "sort_key="));
         CHECK_RC(tsapi_url_encode(sort_key, &query));
         RING("Sort key: %s", sort_key);
     }

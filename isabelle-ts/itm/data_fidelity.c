@@ -109,7 +109,7 @@ main(int argc, char **argv)
              * 2^64 - 2 is as large as the type goes; a conversion that
              * passes through a float silently rounds both.
              */
-            CHECK_RC(te_string_append(&item,
+            CHECK_RC(tsapi_str_append(&item,
                                       "{\"strs\":{\"name\":\"ts-fidelity\"},"
                                       "\"u64s\":{\"zero\":0,\"one\":1,"
                                       "\"beyond_double\":9007199254740993,"
@@ -117,7 +117,7 @@ main(int argc, char **argv)
             break;
 
         case ITM_FIDELITY_UNICODE:
-            CHECK_RC(te_string_append(&item,
+            CHECK_RC(tsapi_str_append(&item,
                                       "{\"strs\":{\"name\":\"ts-fidelity\","
                                       "\"cyrillic\":\"\\u0442\\u0435\\u0441\\u0442\","
                                       "\"quotes\":\"say \\\"hi\\\" \\\\ now\","
@@ -131,7 +131,7 @@ main(int argc, char **argv)
              * speak, so a field name containing one is the case where the
              * name and the path stop meaning the same thing.
              */
-            CHECK_RC(te_string_append(&item,
+            CHECK_RC(tsapi_str_append(&item,
                                       "{\"strs\":{\"name\":\"ts-fidelity\","
                                       "\"a.b\":\"dotted\","
                                       "\"a.b.c\":\"deeper\"}}"));
@@ -141,13 +141,13 @@ main(int argc, char **argv)
             filler = TE_ALLOC(ITM_LONG_LEN + 1);
             memset(filler, 'x', ITM_LONG_LEN);
             filler[ITM_LONG_LEN] = '\0';
-            CHECK_RC(te_string_append(&item,
+            CHECK_RC(tsapi_str_append(&item,
                                       "{\"strs\":{\"name\":\"ts-fidelity\","
                                       "\"long\":\"%s\"}}", filler));
             break;
 
         case ITM_FIDELITY_TYPED:
-            CHECK_RC(te_string_append(&item,
+            CHECK_RC(tsapi_str_append(&item,
                                       "{\"strs\":{\"name\":\"ts-fidelity\"},"
                                       "\"bools\":{\"yes\":true,\"no\":false},"
                                       "\"u64s\":{\"count\":42},"

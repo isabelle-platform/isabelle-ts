@@ -113,7 +113,7 @@ main(int argc, char **argv)
                             "the wrong status, and the numbers stay "
                             "comparable between runs.");
 
-    CHECK_RC(te_string_append(&url, "%s%s", tsapi_core_url(),
+    CHECK_RC(tsapi_str_append(&url, "%s%s", tsapi_core_url(),
                               target == TRAFFIC_STATUS ? "/is_logged_in"
                                                        : "/no/such/endpoint"));
     RING("%s requests, %s at a time, against %s", requests, concurrency,

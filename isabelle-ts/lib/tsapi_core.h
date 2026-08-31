@@ -19,6 +19,7 @@
 #include "te_errno.h"
 
 #include "tsapi_http.h"
+#include "tsapi_compat.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -368,6 +369,61 @@ extern te_errno tsapi_core_list_ids(const tsapi_http_resp *resp,
 extern te_errno tsapi_core_collection_wipe(tsapi_session *sess,
                                            const char *collection,
                                            size_t *removed);
+
+/**
+ * Ask the server for an API token belonging to the session's account.
+ *
+ * @param[in,out] sess    Session of the account the token will belong to
+ * @param[in]     name    What it is for
+ * @param[in]     scopes  JSON array of scope names, e.g. @c "[\"read\"]"
+ * @param[out]    token   Buffer for the token, shown this once and no other
+ * @param[in]     len     Size of @p token
+ *
+ * @return Status code; @c TE_EACCES when the server refused to issue one.
+ */
+extern te_errno tsapi_core_token_issue(tsapi_session *sess, const char *name,
+                                       const char *scopes, char *token,
+                                       size_t len);
+
+/**
+ * Call a route presenting a token, and optionally a session as well.
+ *
+ * @param[in,out] sess    Session to send alongside the token, or @c NULL for
+ *                        the case the whole mechanism exists for: a caller
+ *                        with no browser and no cookie
+ * @param[in]     token   Token as issued
+ * @param[in]     method  @c GET or @c POST
+ * @param[in]     path    Path with its query string
+ * @param[out]    resp    Response; released by the caller
+ *
+ * @return Status code.
+ */
+extern te_errno tsapi_core_token_call(tsapi_session *sess, const char *token,
+                                      const char *method, const char *path,
+                                      tsapi_http_resp *resp);
+
+/**
+ * Stop a token working.
+ *
+ * @param[in,out] sess  Session allowed to revoke it
+ * @param[in]     id    Token identifier
+ *
+ * @return Status code.
+ */
+extern te_errno tsapi_core_token_revoke(tsapi_session *sess, uint64_t id);
+
+/**
+ * The identifier carried in a token.
+ *
+ * It is the middle of @c mid_<id>_<secret>, which is what lets the server
+ * find the record with one lookup instead of comparing against every token
+ * it holds.
+ *
+ * @param[in] token  Token as issued
+ *
+ * @return Identifier, or 0 when the token is not shaped like one.
+ */
+extern uint64_t tsapi_core_token_id(const char *token);
 
 /** @} */ /* end of tsapi_core */
 

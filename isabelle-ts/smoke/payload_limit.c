@@ -84,7 +84,7 @@ main(int argc, char **argv)
             snprintf(path, sizeof(path),
                      "/itm/edit?collection=%s&merge=false",
                      tsapi_core_collection());
-            CHECK_RC(te_string_append(&json,
+            CHECK_RC(tsapi_str_append(&json,
                                       "{\"strs\":{\"name\":\"ts-payload\","
                                       "\"blob\":\"%s\"}}", filler));
             field.name = "item";
@@ -94,7 +94,7 @@ main(int argc, char **argv)
 
         case SMOKE_PAYLOAD_JSON_OVER:
             TEST_STEP("Send it as a JSON body");
-            CHECK_RC(te_string_append(&json,
+            CHECK_RC(tsapi_str_append(&json,
                                       "{\"strs\":{\"name\":\"ts-payload\","
                                       "\"blob\":\"%s\"}}", filler));
             CHECK_RC(tsapi_http_post_json(&sess, "/secret/edit", json.ptr,

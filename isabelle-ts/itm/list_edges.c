@@ -94,19 +94,19 @@ main(int argc, char **argv)
              * handed to the database as it stands, where zero means "no
              * limit", so the caller gets the entire collection instead.
              */
-            CHECK_RC(te_string_append(&query, "sort_key=id&limit=0"));
+            CHECK_RC(tsapi_str_append(&query, "sort_key=id&limit=0"));
             expect_items = 0;
             expect_total = ITM_EDGE_ITEMS;
             break;
 
         case ITM_EDGE_SKIP_PAST_END:
-            CHECK_RC(te_string_append(&query, "sort_key=id&skip=100"));
+            CHECK_RC(tsapi_str_append(&query, "sort_key=id&skip=100"));
             expect_items = 0;
             expect_total = ITM_EDGE_ITEMS;
             break;
 
         case ITM_EDGE_NO_MATCH:
-            CHECK_RC(te_string_append(&query, "filter="));
+            CHECK_RC(tsapi_str_append(&query, "filter="));
             CHECK_RC(tsapi_url_encode(
                 "{\"strs.name\":{\"$eq\":\"nothing-here\"}}", &query));
             expect_items = 0;
@@ -114,7 +114,7 @@ main(int argc, char **argv)
             break;
 
         case ITM_EDGE_OR_FILTER:
-            CHECK_RC(te_string_append(&query, "filter="));
+            CHECK_RC(tsapi_str_append(&query, "filter="));
             CHECK_RC(tsapi_url_encode(
                 "{\"$or\":[{\"strs.name\":{\"$eq\":\"ts-edge-0\"}},"
                 "{\"strs.name\":{\"$eq\":\"ts-edge-2\"}}]}", &query));
