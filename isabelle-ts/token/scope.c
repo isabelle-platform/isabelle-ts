@@ -22,6 +22,7 @@
 int
 main(int argc, char **argv)
 {
+    const char     *who = NULL;
     const char     *scopes = NULL;
     const char     *method = NULL;
     const char     *path = NULL;
@@ -34,6 +35,7 @@ main(int argc, char **argv)
     TEST_START;
 
     TEST_STEP("Parse test parameters");
+    TEST_GET_STRING_PARAM(who);
     TEST_GET_STRING_PARAM(scopes);
     TEST_GET_STRING_PARAM(method);
     TEST_GET_STRING_PARAM(path);
@@ -49,15 +51,21 @@ main(int argc, char **argv)
 
     TEST_STEP("Log in and issue a token with the stated scopes");
     tsapi_session_init(&sess);
-    CHECK_RC(tsapi_core_login_user(&sess));
+    /* Whose token it is matters as much as what it may do: a token never
+     * reaches what its owner could not, so the same scope means different
+     * things in different hands. */
+    if (strcmp(who, "admin") == 0)
+        CHECK_RC(tsapi_core_login_admin(&sess));
+    else
+        CHECK_RC(tsapi_core_login_user(&sess));
     CHECK_RC(tsapi_core_token_issue(&sess, "scope", scopes, token,
                                     sizeof(token)));
 
     TEST_STEP("Call the route with the token and no session at all");
     CHECK_RC(tsapi_core_token_call(NULL, token, method, resolved, &resp));
 
-    RING("%s %s with scopes %s answered %d", method, resolved, scopes,
-         resp.status);
+    RING("%s: %s %s with scopes %s answered %d", who, method, resolved,
+         scopes, resp.status);
 
     TEST_STEP("Check the answer");
     if (resp.status != (int)expect_status)

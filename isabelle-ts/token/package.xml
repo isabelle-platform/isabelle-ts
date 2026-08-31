@@ -81,6 +81,7 @@
               @par Test Parameters:
               | Parameter     | Values          | Description               |
               |===============|=================|===========================|
+              | who           | user / admin    | Whose token it is         |
               | scopes        | JSON array      | What it was issued for    |
               | method        | GET / POST      | How the route is called   |
               | path          | path, `%s` = the tested collection | What is called |
@@ -95,6 +96,9 @@
               - Inside the scopes, 200. Outside them, 403.
               - A collection no scope names is refused whatever was granted.
               - A route no token may ever reach is refused likewise.
+              - A token never reaches what its owner could not: the same
+                scope on the same route answers differently depending on
+                whose token it is.
         -->
         <run name="scope">
             <script name="scope">
@@ -116,6 +120,16 @@
                 </objective>
             </script>
 
+            <arg name="who" list="case">
+                <value>user</value>
+                <value>user</value>
+                <value>user</value>
+                <value>user</value>
+                <value>user</value>
+                <value>user</value>
+                <value>admin</value>
+                <value>user</value>
+            </arg>
             <arg name="scopes" list="case">
                 <value>["read"]</value>
                 <value>["read"]</value>
@@ -124,11 +138,13 @@
                 <value>["read","write"]</value>
                 <value>["read"]</value>
                 <value>["read"]</value>
+                <value>["read"]</value>
             </arg>
             <arg name="method" list="case">
                 <value>GET</value>
                 <value>POST</value>
                 <value>POST</value>
+                <value>GET</value>
                 <value>GET</value>
                 <value>GET</value>
                 <value>GET</value>
@@ -145,14 +161,19 @@
                 <!-- Accounts are named by no scope in the seed. -->
                 <value>/itm/list?collection=user&amp;sort_key=id</value>
                 <value>/itm/list?collection=user&amp;sort_key=id</value>
-                <!-- Core's own, and reachable by no token whatever. -->
+                <!-- Core names this one itself, in `CORE_SCOPES`. It also
+                     takes an administrator, so the same token reaches it in
+                     one pair of hands and not the other. -->
                 <value>/setting/list</value>
+                <value>/setting/list</value>
+                <!-- Reachable by no token whatever, in anybody's hands. -->
                 <value>/api_token/list</value>
             </arg>
             <arg name="expect_status" list="case">
                 <value>200</value>
                 <value>403</value>
                 <value>200</value>
+                <value>403</value>
                 <value>403</value>
                 <value>403</value>
                 <value>200</value>
