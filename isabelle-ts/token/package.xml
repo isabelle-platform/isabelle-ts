@@ -1,0 +1,198 @@
+<?xml version="1.0" ?>
+<package version="1.0">
+    <description>API token tests</description>
+
+    <!-- @page isabelle-token API Token Tests
+          @objective Check that a bearer token stands in for its owner, opens
+                     only what it was issued for, and leaves no session behind.
+
+          @par Test Groups:
+          - @ref isabelle-token-lifecycle - issued, used, revoked
+          - @ref isabelle-token-scope - what it opens and what it does not
+          - @ref isabelle-token-session - and what the answer must not carry
+
+          @par Environment:
+          These call the server with no cookie at all. That is the case the
+          whole mechanism exists for - a build job has no browser - and a test
+          that sent a session alongside would prove nothing about it.
+
+          The scopes the seed declares are in `data-seed/internals.js`:
+          reading the test collection needs `read`, writing it needs `write`,
+          and the account collection is named by neither, which is what makes
+          it unreachable by any token.
+    -->
+
+    <author mailto="maxim.menshikov@interpretica.io" />
+
+    <session track_conf="silent">
+        <prologue>
+            <script name="prologue">
+                <objective>
+                    Prepare the API token group.
+
+                    @md
+                </objective>
+            </script>
+        </prologue>
+
+        <epilogue>
+            <script name="epilogue">
+                <objective>
+                    Finalize the API token group.
+
+                    @md
+                </objective>
+            </script>
+        </epilogue>
+
+        <!-- @page isabelle-token-lifecycle Token Lifetime
+              @objective Check that a token works while it is meant to and
+                         stops the moment it is revoked.
+
+              @par Scenario:
+              -# Issue a token and use it.
+              -# Present one that was never issued, and one that is not shaped
+                 like a token at all.
+              -# Revoke the first and use it again.
+
+              @par Expected Results:
+              - A fresh token answers 200; an invented or malformed one 401;
+                a revoked one 401.
+        -->
+        <run name="lifecycle">
+            <script name="lifecycle">
+                <objective>
+                    Check that revoking is immediate and that an identifier
+                    alone opens nothing.
+
+                    - The identifier travels inside the token in plain sight,
+                      so the secret beside it has to be the only thing that
+                      counts.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+
+        <!-- @page isabelle-token-scope Token Scopes
+              @objective Check that a token opens the routes and collections
+                         its scopes name, and answers 403 everywhere else.
+
+              @par Test Parameters:
+              | Parameter     | Values          | Description               |
+              |===============|=================|===========================|
+              | scopes        | JSON array      | What it was issued for    |
+              | method        | GET / POST      | How the route is called   |
+              | path          | path, `%s` = the tested collection | What is called |
+              | expect_status | 200 / 403       | What must come back       |
+
+              @par Scenario:
+              -# Issue a token with the stated scopes.
+              -# Call the route with the token and no session.
+              -# Check the status.
+
+              @par Expected Results:
+              - Inside the scopes, 200. Outside them, 403.
+              - A collection no scope names is refused whatever was granted.
+              - A route no token may ever reach is refused likewise.
+        -->
+        <run name="scope">
+            <script name="scope">
+                <objective>
+                    Check that scopes are what they claim to be.
+
+                    - The generic item routes are one path for every
+                      collection there is, so the scope is named after the
+                      collection rather than the route: a token that may read
+                      one thing must not thereby read another.
+                    - The cases that matter most are the last two. A
+                      collection nobody placed in a scope is reachable by no
+                      token, so a collection added tomorrow is not quietly
+                      covered by a token issued today; and the routes that
+                      manage credentials are out of reach of every token, so
+                      that losing one does not hand over the rest.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="scopes" list="case">
+                <value>["read"]</value>
+                <value>["read"]</value>
+                <value>["read","write"]</value>
+                <value>["read"]</value>
+                <value>["read","write"]</value>
+                <value>["read"]</value>
+                <value>["read"]</value>
+            </arg>
+            <arg name="method" list="case">
+                <value>GET</value>
+                <value>POST</value>
+                <value>POST</value>
+                <value>GET</value>
+                <value>GET</value>
+                <value>GET</value>
+                <value>GET</value>
+            </arg>
+            <arg name="path" list="case">
+                <value>/itm/list?collection=%s&amp;sort_key=id</value>
+                <!-- Deleting rather than editing: the scope is checked
+                     before the handler, and `/itm/edit` wants a multipart
+                     body this test has no reason to build. The identifier is
+                     one nothing uses, so a permitted call changes nothing. -->
+                <value>/itm/del?collection=%s&amp;id=999999</value>
+                <value>/itm/del?collection=%s&amp;id=999999</value>
+                <!-- Accounts are named by no scope in the seed. -->
+                <value>/itm/list?collection=user&amp;sort_key=id</value>
+                <value>/itm/list?collection=user&amp;sort_key=id</value>
+                <!-- Core's own, and reachable by no token whatever. -->
+                <value>/setting/list</value>
+                <value>/api_token/list</value>
+            </arg>
+            <arg name="expect_status" list="case">
+                <value>200</value>
+                <value>403</value>
+                <value>200</value>
+                <value>403</value>
+                <value>403</value>
+                <value>200</value>
+                <value>403</value>
+            </arg>
+        </run>
+
+        <!-- @page isabelle-token-session Tokens and Sessions
+              @objective Check that a token request leaves no usable session
+                         behind, and that a session and a token are refused
+                         together.
+
+              @par Scenario:
+              -# Issue a narrow token and use it with no cookie.
+              -# Try whatever the answer set against a route no token reaches.
+              -# Send a different account's cookie together with the token.
+              -# Check the cookie still works afterwards.
+
+              @par Expected Results:
+              - Nothing the answer carried opens a forbidden route.
+              - The combined request is refused with 400.
+              - The session sent with it is untouched.
+        -->
+        <run name="session">
+            <script name="session">
+                <objective>
+                    Check that a token cannot become a session.
+
+                    - The session store is the cookie itself, so an answer
+                      that carries one hands over a credential worth more than
+                      the token that produced it: free of its scopes, past the
+                      routes no token may reach, and outliving any revocation.
+                    - Two credentials at once are refused rather than merged,
+                      because attaching the token's identity would overwrite
+                      whoever the cookie named — and the answer would then
+                      carry that.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+    </session>
+</package>

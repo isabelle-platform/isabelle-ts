@@ -96,6 +96,18 @@
             <package name="auth" />
         </run>
 
+        <!-- @page isabelle-token API Token Tests
+              @objective Check that a bearer token stands in for its owner,
+                         opens only what it was issued for, and leaves no
+                         session behind.
+              @see @ref isabelle-token-lifecycle
+              @see @ref isabelle-token-scope
+              @see @ref isabelle-token-session
+        -->
+        <run>
+            <package name="token" />
+        </run>
+
         <!-- @page isabelle-itm Item Storage Tests
               @objective Check the item endpoints: creation, editing with and
                          without merge, listing and removal, and the guard on

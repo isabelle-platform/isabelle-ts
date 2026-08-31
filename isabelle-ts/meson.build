@@ -83,6 +83,10 @@ package_dir = join_paths(mydir, 'auth')
 package_tests_c = []
 subdir('auth')
 
+package_dir = join_paths(mydir, 'token')
+package_tests_c = []
+subdir('token')
+
 package_dir = join_paths(mydir, 'itm')
 package_tests_c = []
 subdir('itm')

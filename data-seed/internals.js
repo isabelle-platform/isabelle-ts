@@ -9,7 +9,12 @@
 	"strstrs": {
 		"collections": {
 			"1": "user",
-			"2": "note"
+			"2": "note",
+			"3": "api_token"
+		},
+		"collection_scope": {
+			"1": "note:read:read",
+			"2": "note:write:write"
 		},
 		"item_pre_edit_hook": {
 			"1": "user:security_password_challenge_pre_edit_hook",
