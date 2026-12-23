@@ -8,6 +8,7 @@ tests = [
     'secret_roundtrip',
     'secret_fields',
     'replacement',
+    'broken_body',
 ]
 
 foreach test : tests

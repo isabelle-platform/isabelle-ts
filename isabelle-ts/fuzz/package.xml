@@ -255,5 +255,45 @@
                 </objective>
             </script>
         </run>
+
+        <!-- @page isabelle-fuzz-framing Bodies Without Data
+              @objective Check that a multipart body made of framing alone
+                         is refused before it is read to its end.
+
+              @par Test Parameters:
+              | Parameter | Values                    | Description              |
+              |===========|===========================|==========================|
+              | shape     | header / preamble / parts | What the body is made of |
+
+              @par Scenario:
+              -# Build a body of a few megabytes, below the payload limit,
+                 that carries no field data.
+              -# Send it to the login endpoint without logging in.
+              -# Check the status.
+              -# Check the server still answers.
+
+
+              @par Expected Results:
+              - header, preamble, parts: 413.
+        -->
+        <run name="framing">
+            <script name="framing">
+                <objective>
+                    Check multipart bodies that carry no data.
+
+                    - A limit counted over field data never trips on them, and
+                      the decoder holds an unfinished header or preamble in
+                      memory.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="shape">
+                <value>header</value>
+                <value>preamble</value>
+                <value>parts</value>
+            </arg>
+        </run>
     </session>
 </package>

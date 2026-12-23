@@ -16,6 +16,7 @@ tests = [
     'oauth_config',
     'oauth_flow',
     'ldap_config',
+    'form_size',
 ]
 
 foreach test : tests

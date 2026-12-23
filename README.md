@@ -287,6 +287,7 @@ environment variables, so overriding one keeps them in agreement.
 | `TE_ISABELLE_DB` | `isabelle_ts` | Database name, dropped before every run |
 | `TE_ISABELLE_DB_URL` | `mongodb://127.0.0.1:27017` | MongoDB to use |
 | `TE_ISABELLE_RUNDIR` |  `sut` | Scratch directory: seeded data, PID file, server log |
+| `TE_ISABELLE_DATADIR` | set by `run.sh` | Data directory of the server, as the server sees it. Tests that name a file in it are skipped when it is unset. |
 | `TE_ISABELLE_ADMIN_LOGIN` / `_EMAIL` / `_PASSWORD` | `tsadmin` / `tsadmin@isabelle.test` / `adminpass123` | Seeded administrator |
 | `TE_ISABELLE_USER_LOGIN` / `_EMAIL` / `_PASSWORD` | `tsuser` / `tsuser@isabelle.test` / `userpass123` | Seeded regular user |
 | `TE_ISABELLE_INACTIVE_LOGIN` | `tsinactive` | Seeded account that was never activated |

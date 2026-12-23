@@ -224,7 +224,7 @@
               @par Test Parameters:
               | Parameter | Values                                                     | Description       |
               |===========|============================================================|===================|
-              | scenario  | anonymous / own / other_as_user / other_as_admin / not_an_image | What is asked |
+              | scenario  | anonymous / own / other_as_user / other_as_admin / not_an_image / forged_path / nameless | What is asked |
 
               @par Scenario:
               -# Log in as the account this iteration acts as, if any.
@@ -238,6 +238,12 @@
                 else's avatar.
               - other_as_admin: accepted.
               - not_an_image: refused, and nothing is stored.
+              - forged_path: refused, and the file the item names stays where
+                it is. Only the server says where an upload is.
+              - nameless: accepted; a file called ".." is kept under a name
+                of the server's. Goes last: a server that gets this wrong
+                refuses every later upload of the account, which would pass
+                for the refusal forged_path looks for.
         -->
         <run name="avatar">
             <script name="avatar">
@@ -257,6 +263,8 @@
                 <value>other_as_user</value>
                 <value>other_as_admin</value>
                 <value>not_an_image</value>
+                <value>forged_path</value>
+                <value>nameless</value>
             </arg>
         </run>
     </session>

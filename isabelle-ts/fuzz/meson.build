@@ -8,6 +8,7 @@ tests = [
     'filter',
     'protocol',
     'hang',
+    'framing',
 ]
 
 foreach test : tests

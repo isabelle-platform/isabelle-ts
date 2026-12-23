@@ -460,5 +460,44 @@
                 <value>or_filter</value>
             </arg>
         </run>
+
+        <!-- @page isabelle-itm-broken_body Unreadable Item Body
+              @objective Check that an item body the server cannot read is
+                         refused and not stored as an empty item.
+
+              @par Test Parameters:
+              | Parameter | Values                            | Description           |
+              |===========|===================================|=======================|
+              | body      | truncated / not_utf8 / wrong_type | What is wrong with it |
+
+              @par Scenario:
+              -# Log in as the administrator and create an item.
+              -# Replace it, without merging, with the body of this iteration.
+              -# Read the item back.
+              -# Check the status of the edit.
+              -# Delete the item.
+
+
+              @par Expected Results:
+              - The edit is answered 400 and the item is as it was.
+        -->
+        <run name="broken_body">
+            <script name="broken_body">
+                <objective>
+                    Check an edit whose item cannot be read.
+
+                    - The write replaces the record, so reading a broken body
+                      as an empty item erases the record and reports success.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="body">
+                <value>truncated</value>
+                <value>not_utf8</value>
+                <value>wrong_type</value>
+            </arg>
+        </run>
     </session>
 </package>

@@ -189,6 +189,10 @@
               <arg name="scenario">inactive_user</arg>
               <notes />
             </iter>
+            <iter result="PASSED">
+              <arg name="scenario">inactive_guess</arg>
+              <notes />
+            </iter>
           </test>
           <test name="session" type="script">
             <objective>Session state and logout</objective>
@@ -231,6 +235,10 @@
             </iter>
             <iter result="PASSED">
               <arg name="stage">attempts</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="stage">parallel</arg>
               <notes />
             </iter>
           </test>
@@ -421,6 +429,22 @@
             </iter>
             <iter result="PASSED">
               <arg name="scenario">forget</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="form_size" type="script">
+            <objective>Size of a form open to anybody</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="form">login</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="form">gen_otp</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="form">register</arg>
               <notes />
             </iter>
           </test>
@@ -616,6 +640,22 @@
               <notes />
             </iter>
           </test>
+          <test name="broken_body" type="script">
+            <objective>Unreadable item body</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="body">truncated</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="body">not_utf8</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="body">wrong_type</arg>
+              <notes />
+            </iter>
+          </test>
           <test name="epilogue" type="script">
             <objective>Item group epilogue</objective>
             <notes />
@@ -684,6 +724,18 @@
             </iter>
             <iter result="PASSED">
               <arg name="field">credential</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="broken_body" type="script">
+            <objective>Unreadable settings body</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="body">truncated</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="body">absent</arg>
               <notes />
             </iter>
           </test>
@@ -787,6 +839,14 @@
               <arg name="scenario">not_an_image</arg>
               <notes />
             </iter>
+            <iter result="PASSED">
+              <arg name="scenario">nameless</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="scenario">forged_path</arg>
+              <notes />
+            </iter>
           </test>
           <test name="epilogue" type="script">
             <objective>Security group epilogue</objective>
@@ -868,6 +928,22 @@
             <objective>Unanswered requests</objective>
             <notes />
             <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="framing" type="script">
+            <objective>Bodies without data</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="shape">header</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="shape">preamble</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="shape">parts</arg>
               <notes />
             </iter>
           </test>

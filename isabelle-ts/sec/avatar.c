@@ -39,6 +39,9 @@ typedef enum sec_scenario {
     SEC_AVATAR_OTHER_AS_USER,   /**< Write somebody else's, as a plain user */
     SEC_AVATAR_OTHER_AS_ADMIN,  /**< Write somebody else's, as an admin */
     SEC_AVATAR_NOT_AN_IMAGE,    /**< Write something that is not a picture */
+    SEC_AVATAR_NAMELESS,        /**< Upload under a name that is no name */
+    SEC_AVATAR_FORGED_PATH,     /**< Name a file of the server's instead of
+                                     uploading one */
 } sec_scenario;
 
 #define SEC_SCENARIO_LIST \
@@ -46,7 +49,9 @@ typedef enum sec_scenario {
     { "own",            SEC_AVATAR_OWN            }, \
     { "other_as_user",  SEC_AVATAR_OTHER_AS_USER  }, \
     { "other_as_admin", SEC_AVATAR_OTHER_AS_ADMIN }, \
-    { "not_an_image",   SEC_AVATAR_NOT_AN_IMAGE   }
+    { "not_an_image",   SEC_AVATAR_NOT_AN_IMAGE   }, \
+    { "nameless",       SEC_AVATAR_NAMELESS       }, \
+    { "forged_path",    SEC_AVATAR_FORGED_PATH    }
 
 /**
  * Whether a response body is a PNG.
@@ -129,6 +134,7 @@ main(int argc, char **argv)
     const uint8_t  *png;
     size_t          png_len = 0;
     uint64_t        other_id = UINT64_MAX;
+    tsapi_http_field field = { "item", NULL };
     char            target[32];
 
     TEST_START;
@@ -273,6 +279,75 @@ main(int argc, char **argv)
                              "unexpected status");
             }
             break;
+
+        case SEC_AVATAR_NAMELESS:
+            TEST_STEP("Log in as the seeded regular user");
+            CHECK_RC(tsapi_core_login_user(&sess));
+
+            TEST_STEP("Upload an avatar whose file is called \"..\"");
+            CHECK_RC(tsapi_http_post_upload(&sess, "/avatar/upload?id=me",
+                                            NULL, SEC_UPLOAD_FIELD, "..",
+                                            png, png_len, &resp));
+            if (resp.status != 200)
+            {
+                ERROR("Upload answered %d", resp.status);
+                TEST_VERDICT("An upload is lost when its name is not usable");
+            }
+            break;
+
+        case SEC_AVATAR_FORGED_PATH:
+        {
+            const char *data_dir = tsapi_core_env("TE_ISABELLE_DATADIR", "");
+            te_string   item = TE_STRING_INIT;
+            int         status;
+            te_errno    rc;
+
+            /* The file has to be one the test knows the server has. */
+            if (data_dir[0] == '\0')
+                TEST_SKIP("The data directory of the server is not known");
+
+            TEST_STEP("Upload an avatar as the administrator");
+            CHECK_RC(tsapi_core_login_admin(&sess));
+            CHECK_RC(tsapi_core_user_find(&sess, tsapi_core_admin_login(),
+                                          &other_id));
+            CHECK_RC(avatar_put(&sess, "me", png, png_len, &resp));
+            if (resp.status != 200)
+                TEST_VERDICT("An account cannot set its own avatar");
+            tsapi_http_resp_free(&resp);
+
+            TEST_STEP("As a regular user, upload no file and name the "
+                      "administrator's in the item");
+            tsapi_session_init(&sess);
+            CHECK_RC(tsapi_core_login_user(&sess));
+            CHECK_RC(tsapi_str_append(&item,
+                                      "{\"strstrs\":{\"multipart-files\":"
+                                      "{\"0\":\"%s/user-avatars/%" PRIu64
+                                      ".png\"}}}", data_dir, other_id));
+            field.value = item.ptr;
+            rc = tsapi_http_post_form(&sess, "/avatar/upload?id=me", &field,
+                                      1, &resp);
+            te_string_free(&item);
+            CHECK_RC(rc);
+            status = resp.status;
+            RING("Upload with a forged path answered %d", status);
+
+            TEST_STEP("Check the administrator's avatar is still there");
+            tsapi_http_resp_free(&resp);
+            CHECK_RC(tsapi_core_login_admin(&sess));
+            CHECK_RC(avatar_get(&sess, "me", &resp));
+            if (resp.status != 200 || !body_is_png(&resp))
+                TEST_VERDICT("A client can have the server move away a file "
+                             "of the client's choosing");
+
+            TEST_STEP("Check the upload was refused");
+            if (status != 400)
+            {
+                ERROR("Upload answered %d, expected 400", status);
+                TEST_VERDICT("A path sent by the client was taken for an "
+                             "upload");
+            }
+            break;
+        }
 
         default:
             TEST_FAIL("Unknown scenario value: %d", scenario);

@@ -252,5 +252,43 @@
                 </objective>
             </script>
         </run>
+
+        <!-- @page isabelle-setting-broken_body Unreadable Settings Body
+              @objective Check that a settings body the server cannot read
+                         does not replace the settings.
+
+              @par Test Parameters:
+              | Parameter | Values             | Description           |
+              |===========|====================|=======================|
+              | body      | truncated / absent | What is wrong with it |
+
+              @par Scenario:
+              -# Log in as the administrator and store a setting.
+              -# Send the body of this iteration to the settings endpoint.
+              -# Read the settings back and check the setting is there.
+              -# Check the status of the write.
+              -# Clear the settings.
+
+
+              @par Expected Results:
+              - The write is answered 400 and the settings are as they were.
+        -->
+        <run name="broken_body">
+            <script name="broken_body">
+                <objective>
+                    Check a settings write whose body cannot be read.
+
+                    - A settings write replaces the whole object, so nothing
+                      readable must not mean nothing to keep.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="body">
+                <value>truncated</value>
+                <value>absent</value>
+            </arg>
+        </run>
     </session>
 </package>

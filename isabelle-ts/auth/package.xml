@@ -102,7 +102,8 @@
                     - Both wrong-password and unknown-account answers must be
                       identical, otherwise the endpoint enumerates logins.
                     - An account that exists but was never activated must not
-                      be able to log in at all.
+                      be able to log in at all, and says that it is inactive
+                      only to a caller who has its password.
 
                     @md
                 </objective>
@@ -114,6 +115,7 @@
                 <value>bad_password</value>
                 <value>unknown_user</value>
                 <value>inactive_user</value>
+                <value>inactive_guess</value>
             </arg>
         </run>
 
@@ -410,9 +412,9 @@
                          on use, and destroyed by guessing.
 
               @par Test Parameters:
-              | Parameter | Values                              | Description   |
-              |===========|=====================================|===============|
-              | stage     | single_use / throttled / attempts   | What to check |
+              | Parameter | Values                                       | Description   |
+              |===========|==============================================|===============|
+              | stage     | single_use / throttled / attempts / parallel | What to check |
 
               @par Scenario:
               -# Provision an account for this iteration, so the per-account
@@ -426,6 +428,7 @@
                  did not change.
               -# attempts: guess it five times, then check the real code no
                  longer works and the password still does.
+              -# parallel: the same with sixteen guesses sent at once.
 
               @par Expected Results:
               - The code works exactly once, cannot be re-rolled inside the
@@ -448,6 +451,7 @@
                 <value>single_use</value>
                 <value>throttled</value>
                 <value>attempts</value>
+                <value>parallel</value>
             </arg>
         </run>
 
@@ -673,5 +677,41 @@
             </arg>
         </run>
 
+
+        <!-- @page isabelle-auth-form_size Size of a Form Open to Anybody
+              @objective Check that the endpoints used before logging in take
+                         no more of a body than their form can need.
+
+              @par Test Parameters:
+              | Parameter | Values                     | Description         |
+              |===========|============================|=====================|
+              | form      | login / gen_otp / register | Endpoint to post to |
+
+              @par Scenario:
+              -# Post a field of 256 KiB to the endpoint, without logging in.
+              -# Check the status.
+
+
+              @par Expected Results:
+              - 413 from each, although the payload limit is far higher.
+        -->
+        <run name="form_size">
+            <script name="form_size">
+                <objective>
+                    Check how much of a form a stranger can have read.
+
+                    - The body is held in memory before the caller is known,
+                      so the limit meant for uploads does not belong here.
+
+                    @md
+                </objective>
+            </script>
+
+            <arg name="form">
+                <value>login</value>
+                <value>gen_otp</value>
+                <value>register</value>
+            </arg>
+        </run>
     </session>
 </package>

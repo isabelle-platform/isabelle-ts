@@ -25,6 +25,7 @@ typedef enum auth_scenario {
     AUTH_SCENARIO_BAD_PASSWORD,     /**< Existing account, wrong password */
     AUTH_SCENARIO_UNKNOWN_USER,     /**< Account that does not exist */
     AUTH_SCENARIO_INACTIVE_USER,    /**< Provisioned but inactive account */
+    AUTH_SCENARIO_INACTIVE_GUESS,   /**< The same, with a wrong password */
 } auth_scenario;
 
 #define AUTH_SCENARIO_LIST \
@@ -32,7 +33,8 @@ typedef enum auth_scenario {
     { "valid_user",    AUTH_SCENARIO_VALID_USER    }, \
     { "bad_password",  AUTH_SCENARIO_BAD_PASSWORD  }, \
     { "unknown_user",  AUTH_SCENARIO_UNKNOWN_USER  }, \
-    { "inactive_user", AUTH_SCENARIO_INACTIVE_USER }
+    { "inactive_user", AUTH_SCENARIO_INACTIVE_USER }, \
+    { "inactive_guess", AUTH_SCENARIO_INACTIVE_GUESS }
 
 int
 main(int argc, char **argv)
@@ -92,6 +94,12 @@ main(int argc, char **argv)
             expect_success = FALSE;
             break;
 
+        case AUTH_SCENARIO_INACTIVE_GUESS:
+            username = tsapi_core_inactive_login();
+            password = "definitely-not-the-password";
+            expect_success = FALSE;
+            break;
+
         default:
             TEST_FAIL("Unknown scenario value: %d", scenario);
     }
@@ -117,8 +125,9 @@ main(int argc, char **argv)
 
         /*
          * A wrong password and a missing account must be indistinguishable;
-         * an inactive account is a deliberate exception, because the
-         * operator who provisioned it needs to know why it cannot be used.
+         * an inactive account is a deliberate exception, because its owner
+         * needs to know why it cannot be used. The owner is who has the
+         * password: a guess at it learns nothing.
          */
         if (scenario != AUTH_SCENARIO_INACTIVE_USER &&
             strcmp(error, "Invalid login/password") != 0)

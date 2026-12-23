@@ -12,6 +12,7 @@ tests = [
     'data_fidelity',
     'list_ids',
     'list_edges',
+    'broken_body',
 ]
 
 foreach test : tests
