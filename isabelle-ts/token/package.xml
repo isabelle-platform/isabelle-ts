@@ -84,7 +84,9 @@
               | who           | user / admin    | Whose token it is         |
               | scopes        | JSON array      | What it was issued for    |
               | method        | GET / POST      | How the route is called   |
-              | path          | path, `%s` = the tested collection | What is called |
+              | path          | route           | What is called            |
+              | collection    | own / user /    | Collection it is called   |
+              |               | none            | for, if any               |
               | expect_status | 200 / 403       | What must come back       |
 
               @par Scenario:
@@ -151,23 +153,33 @@
                 <value>GET</value>
             </arg>
             <arg name="path" list="case">
-                <value>/itm/list?collection=%s&amp;sort_key=id</value>
+                <value>/itm/list</value>
                 <!-- Deleting rather than editing: the scope is checked
                      before the handler, and `/itm/edit` wants a multipart
-                     body this test has no reason to build. The identifier is
-                     one nothing uses, so a permitted call changes nothing. -->
-                <value>/itm/del?collection=%s&amp;id=999999</value>
-                <value>/itm/del?collection=%s&amp;id=999999</value>
+                     body this test has no reason to build. -->
+                <value>/itm/del</value>
+                <value>/itm/del</value>
                 <!-- Accounts are named by no scope in the seed. -->
-                <value>/itm/list?collection=user&amp;sort_key=id</value>
-                <value>/itm/list?collection=user&amp;sort_key=id</value>
-                <!-- Core names this one itself, in `CORE_SCOPES`. It also
-                     takes an administrator, so the same token reaches it in
-                     one pair of hands and not the other. -->
+                <value>/itm/list</value>
+                <value>/itm/list</value>
+                <!-- Core names this one itself, in `CORE_SCOPES`. It gives
+                     an administrator every setting and anybody else the
+                     public ones, so the test compares what came back. -->
                 <value>/setting/list</value>
                 <value>/setting/list</value>
                 <!-- Reachable by no token whatever, in anybody's hands. -->
                 <value>/api_token/list</value>
+            </arg>
+            <!-- `own` is the collection the suite works in. -->
+            <arg name="collection" list="case">
+                <value>own</value>
+                <value>own</value>
+                <value>own</value>
+                <value>user</value>
+                <value>user</value>
+                <value>none</value>
+                <value>none</value>
+                <value>none</value>
             </arg>
             <arg name="expect_status" list="case">
                 <value>200</value>
@@ -175,7 +187,7 @@
                 <value>200</value>
                 <value>403</value>
                 <value>403</value>
-                <value>403</value>
+                <value>200</value>
                 <value>200</value>
                 <value>403</value>
             </arg>

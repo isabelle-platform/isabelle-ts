@@ -509,6 +509,13 @@ tsapi_core_user_password_hash(void)
         "sUkMEgcm/PLveA8CfxWGN9J0tAvwlFxANep89dbwD1g");
 }
 
+te_bool
+tsapi_core_has_security(void)
+{
+    return strcmp(tsapi_core_env("TE_ISABELLE_FLAVOUR", ""),
+                  "security") == 0;
+}
+
 te_errno
 tsapi_core_user_add(tsapi_session *sess, const char *login, const char *email,
                     const char *bools, uint64_t *id)
@@ -516,12 +523,18 @@ tsapi_core_user_add(tsapi_session *sess, const char *login, const char *email,
     te_string item = TE_STRING_INIT;
     te_errno  rc;
 
+    /*
+     * Plain core stores the record as it comes, so the password has to come
+     * hashed. The security plugin hashes what it is given.
+     */
     rc = tsapi_str_append(&item,
                           "{\"strs\":{\"name\":\"%s\",\"login\":\"%s\","
                           "\"email\":\"%s\",\"password\":\"%s\"},"
                           "\"bools\":%s}",
                           login, login, email,
-                          tsapi_core_user_password_hash(), bools);
+                          tsapi_core_has_security() ?
+                              tsapi_core_user_password() :
+                              tsapi_core_user_password_hash(), bools);
 
     if (rc == 0)
         rc = tsapi_core_item_add(sess, "user", item.ptr, id);

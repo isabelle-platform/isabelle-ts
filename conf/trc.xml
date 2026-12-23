@@ -228,18 +228,38 @@
             <iter result="PASSED">
               <arg name="stage">single_use</arg>
               <notes />
+              <results tags="security">
+                <result value="SKIPPED">
+                  <verdict>The plugin shows the code to nobody</verdict>
+                </result>
+              </results>
             </iter>
             <iter result="PASSED">
               <arg name="stage">throttled</arg>
               <notes />
+              <results tags="security">
+                <result value="SKIPPED">
+                  <verdict>The plugin shows the code to nobody</verdict>
+                </result>
+              </results>
             </iter>
             <iter result="PASSED">
               <arg name="stage">attempts</arg>
               <notes />
+              <results tags="security">
+                <result value="SKIPPED">
+                  <verdict>The plugin shows the code to nobody</verdict>
+                </result>
+              </results>
             </iter>
             <iter result="PASSED">
               <arg name="stage">parallel</arg>
               <notes />
+              <results tags="security">
+                <result value="SKIPPED">
+                  <verdict>The plugin shows the code to nobody</verdict>
+                </result>
+              </results>
             </iter>
           </test>
           <test name="cookie" type="script">
@@ -310,13 +330,14 @@
           </test>
           <test name="user_exposure" type="script">
             <objective>Account collection exposure</objective>
-            <notes>Fails under both profiles, and for two different reasons.
-                   Plain core exempts the record's owner from redaction, so a
-                   self-read carries the hash. The security plugin does strip
-                   the hash and the salt, but not the one-time code, which the
-                   test counts as credential material too.</notes>
+            <notes>Plain core exempts the record's owner from redaction, so a
+                   self-read carries the hash. The security plugin strips the
+                   hash, the salt and the one-time code.</notes>
             <iter result="FAILED">
               <notes />
+              <results tags="security">
+                <result value="PASSED"/>
+              </results>
               <results>
                 <result value="FAILED">
                   <verdict>An account can read its own stored password hash</verdict>
@@ -450,6 +471,117 @@
           </test>
           <test name="epilogue" type="script">
             <objective>Authentication group epilogue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+        </iter>
+      </test>
+      <test name="token" type="package">
+        <objective>API token tests</objective>
+        <notes />
+        <iter result="PASSED">
+          <notes />
+          <test name="prologue" type="script">
+            <objective>Token group prologue</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="lifecycle" type="script">
+            <objective>API token lifecycle</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="scope" type="script">
+            <objective>API token scopes</objective>
+            <notes />
+            <iter result="PASSED">
+              <arg name="who">user</arg>
+              <arg name="scopes">["read"]</arg>
+              <arg name="method">GET</arg>
+              <arg name="path">/itm/list</arg>
+              <arg name="collection">own</arg>
+              <arg name="expect_status">200</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="who">user</arg>
+              <arg name="scopes">["read"]</arg>
+              <arg name="method">POST</arg>
+              <arg name="path">/itm/del</arg>
+              <arg name="collection">own</arg>
+              <arg name="expect_status">403</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="who">user</arg>
+              <arg name="scopes">["read","write"]</arg>
+              <arg name="method">POST</arg>
+              <arg name="path">/itm/del</arg>
+              <arg name="collection">own</arg>
+              <arg name="expect_status">200</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="who">user</arg>
+              <arg name="scopes">["read"]</arg>
+              <arg name="method">GET</arg>
+              <arg name="path">/itm/list</arg>
+              <arg name="collection">user</arg>
+              <arg name="expect_status">403</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="who">user</arg>
+              <arg name="scopes">["read","write"]</arg>
+              <arg name="method">GET</arg>
+              <arg name="path">/itm/list</arg>
+              <arg name="collection">user</arg>
+              <arg name="expect_status">403</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="who">user</arg>
+              <arg name="scopes">["read"]</arg>
+              <arg name="method">GET</arg>
+              <arg name="path">/setting/list</arg>
+              <arg name="collection">none</arg>
+              <arg name="expect_status">200</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="who">admin</arg>
+              <arg name="scopes">["read"]</arg>
+              <arg name="method">GET</arg>
+              <arg name="path">/setting/list</arg>
+              <arg name="collection">none</arg>
+              <arg name="expect_status">200</arg>
+              <notes />
+            </iter>
+            <iter result="PASSED">
+              <arg name="who">user</arg>
+              <arg name="scopes">["read"]</arg>
+              <arg name="method">GET</arg>
+              <arg name="path">/api_token/list</arg>
+              <arg name="collection">none</arg>
+              <arg name="expect_status">403</arg>
+              <notes />
+            </iter>
+          </test>
+          <test name="session" type="script">
+            <objective>Tokens and sessions</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="epilogue" type="script">
+            <objective>Token group epilogue</objective>
             <notes />
             <iter result="PASSED">
               <notes />

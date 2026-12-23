@@ -70,6 +70,8 @@
               | role      | admin / user  | Which account makes the call |
 
               @par Scenario:
+              -# Store, as the administrator, a public setting and one that
+                 `public_settings` in the seed does not name.
               -# Parse the role parameter and log in as that account.
               -# Read the settings.
               -# Write a new site name.
@@ -81,17 +83,17 @@
               @par Expected Results:
               - role=admin: every step succeeds and the new name reaches the
                 status endpoint.
-              - role=user: reading and writing are both refused with 403, and
-                the settings stay untouched.
+              - role=user: reading gives the public setting alone, writing is
+                refused with 403, and the settings stay untouched.
         -->
         <run name="settings">
             <script name="settings">
                 <objective>
                     Check the settings endpoints.
 
-                    - Settings are readable only by administrators, not only
-                      writable by them: the object carries site configuration
-                      a regular user has no business enumerating.
+                    - Everybody but an administrator is given only the
+                      settings the deployment names as public: the rest is
+                      site configuration they have no business enumerating.
 
                     @md
                 </objective>
@@ -114,6 +116,7 @@
 
               @par Scenario:
               -# Parse the role parameter and log in as that account.
+              -# role=user: store one more as the administrator.
               -# Store a secret.
               -# List the secrets and check the new one is named there.
               -# Read it back and check the value is masked.
@@ -122,7 +125,9 @@
               @par Expected Results:
               - role=admin: the secret round-trips, and the read never
                 returns the stored value in clear.
-              - role=user: every call is refused with 403.
+              - role=user: the same for a secret of its own; one that belongs
+                to the administrator is neither listed, read, changed nor
+                deleted, and is answered 404 as if it did not exist.
         -->
         <run name="secrets">
             <script name="secrets">

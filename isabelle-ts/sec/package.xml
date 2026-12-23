@@ -98,15 +98,14 @@
               -# Read another account by identifier and check what comes back.
               -# Read the caller's own account and check the credentials are
                  not in it.
-              -# List the whole collection and check no listing entry carries
-                 an e-mail or a login.
+              -# List the whole collection and check what the entries carry.
 
               @par Expected Results:
-              - role=user: the other account is not in the answer at all,
-                although the total count still admits it exists.
+              - role=user: the other account is answered like one that does
+                not exist, and no listing entry carries an e-mail or a login.
               - role=admin: the other account is there.
               - Both: no answer carries a password hash or a salt, not even
-                the caller's own, and no listing entry carries an e-mail.
+                the caller's own.
         -->
         <run name="user_hiding">
             <script name="user_hiding">

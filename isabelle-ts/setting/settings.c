@@ -21,6 +21,12 @@
 /** Site name the test writes. */
 #define SETTING_SITE_NAME "Isabelle TS Site"
 
+/** Site name before that; `public_settings` in the seed names its key. */
+#define SETTING_OLD_NAME "Isabelle TS Before"
+
+/** Value of a setting `public_settings` does not name. */
+#define SETTING_PRIVATE "ts-for-administrators"
+
 /** Account the iteration acts as. */
 typedef enum setting_role {
     SETTING_ROLE_ADMIN, /**< Seeded administrator */
@@ -37,9 +43,14 @@ main(int argc, char **argv)
     setting_role     role;
     te_bool          is_admin;
     tsapi_session    sess;
+    tsapi_session    admin;
     tsapi_http_resp  resp = TSAPI_HTTP_RESP_INIT;
     tsapi_http_field write = {
         "item", "{\"strs\":{\"site_name\":\"" SETTING_SITE_NAME "\"}}"
+    };
+    tsapi_http_field prepare = {
+        "item", "{\"strs\":{\"site_name\":\"" SETTING_OLD_NAME "\","
+                "\"ts_private\":\"" SETTING_PRIVATE "\"}}"
     };
     tsapi_http_field clear = { "item", "{\"strs\":{\"site_name\":\"\"}}" };
     char             value[TSAPI_VALUE_LEN];
@@ -57,6 +68,16 @@ main(int argc, char **argv)
                             "what it holds shows up on the unauthenticated "
                             "status endpoint.");
 
+    TEST_STEP("Store, as the administrator, a setting for everybody and one "
+              "for administrators");
+    tsapi_session_init(&admin);
+    CHECK_RC(tsapi_core_login_admin(&admin));
+    CHECK_RC(tsapi_http_post_form(&admin, "/setting/edit", &prepare, 1,
+                                  &resp));
+    if (resp.status != 200)
+        TEST_VERDICT("Administrator cannot write the settings");
+    written = TRUE;
+
     TEST_STEP("Log in");
     tsapi_session_init(&sess);
     if (is_admin)
@@ -65,19 +86,19 @@ main(int argc, char **argv)
         CHECK_RC(tsapi_core_login_user(&sess));
 
     TEST_STEP("Read the settings");
+    tsapi_http_resp_free(&resp);
     CHECK_RC(tsapi_http_get(&sess, "/setting/list", &resp));
     RING("/setting/list answered %d", resp.status);
 
-    if (is_admin)
-    {
-        if (resp.status != 200)
-            TEST_VERDICT("Administrator cannot read the settings");
-    }
-    else
-    {
-        if (resp.status != 403)
-            TEST_VERDICT("Regular user was allowed to read the settings");
-    }
+    if (resp.status != 200)
+        TEST_VERDICT("An active account cannot read the settings");
+    if (!tsapi_http_body_has(&resp, SETTING_OLD_NAME))
+        TEST_VERDICT("A setting meant for every reader is not served");
+    if (is_admin && !tsapi_http_body_has(&resp, SETTING_PRIVATE))
+        TEST_VERDICT("Administrator is not given every setting");
+    if (!is_admin && (tsapi_http_body_has(&resp, SETTING_PRIVATE) ||
+                      tsapi_http_body_has(&resp, "ts_private")))
+        TEST_VERDICT("Regular user was given a setting that is not public");
 
     TEST_STEP("Write a new site name");
     tsapi_http_resp_free(&resp);
@@ -100,7 +121,6 @@ main(int argc, char **argv)
 
     if (resp.status != 200)
         TEST_VERDICT("Administrator cannot write the settings");
-    written = TRUE;
 
     TEST_STEP("Read the settings back");
     tsapi_http_resp_free(&resp);
@@ -140,7 +160,7 @@ cleanup:
     {
         tsapi_http_resp resp_clear = TSAPI_HTTP_RESP_INIT;
 
-        (void)tsapi_http_post_form(&sess, "/setting/edit", &clear, 1,
+        (void)tsapi_http_post_form(&admin, "/setting/edit", &clear, 1,
                                    &resp_clear);
         tsapi_http_resp_free(&resp_clear);
     }

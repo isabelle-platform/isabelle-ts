@@ -215,6 +215,13 @@ main(int argc, char **argv)
         TEST_VERDICT("One-time password endpoint answered with an unexpected "
                      "HTTP status");
 
+    /*
+     * Core lets an administrator read the code, which is how this test gets
+     * it. The plugin takes it out of every answer and only mails it.
+     */
+    if (tsapi_core_has_security())
+        TEST_SKIP("The plugin shows the code to nobody");
+
     TEST_STEP("Read the code the way its owner would receive it");
     CHECK_RC(otp_read(&admin, id, code, sizeof(code)));
     if (code[0] == '\0')

@@ -47,7 +47,7 @@ main(int argc, char **argv)
     TEST_STEP("Write two settings at once");
     field.name = "item";
     field.value = "{\"strs\":{\"site_name\":\"" SETTING_PUBLIC "\","
-                  "\"smtp_password\":\"" SETTING_PRIVATE "\"}}";
+                  "\"ts_private\":\"" SETTING_PRIVATE "\"}}";
     CHECK_RC(tsapi_http_post_form(&sess, "/setting/edit", &field, 1, &resp));
     if (resp.status != 200)
         TEST_VERDICT("Administrator cannot write the settings");
@@ -79,7 +79,7 @@ main(int argc, char **argv)
                      "was written");
     }
     if (tsapi_http_body_has(&resp, SETTING_PRIVATE) ||
-        tsapi_http_body_has(&resp, "smtp_password"))
+        tsapi_http_body_has(&resp, "ts_private"))
     {
         RING("Response body: %s", resp.body.ptr);
         TEST_VERDICT("The unauthenticated status endpoint serves settings "

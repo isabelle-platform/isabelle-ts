@@ -117,10 +117,10 @@ main(int argc, char **argv)
 
         TEST_STEP("Check the account cannot reach administrator endpoints");
         tsapi_http_resp_free(&resp);
-        CHECK_RC(tsapi_http_get(&sess, "/setting/list", &resp));
+        CHECK_RC(tsapi_http_get(&sess, "/system/auth", &resp));
         if (resp.status != 403)
         {
-            ERROR("/setting/list answered %d", resp.status);
+            ERROR("/system/auth answered %d", resp.status);
             TEST_VERDICT("An account without the admin role reached an "
                          "administrator endpoint");
         }

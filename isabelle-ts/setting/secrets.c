@@ -24,6 +24,9 @@
 /** Name of the secret the test stores. */
 #define SECRET_NAME  "ts-secret"
 
+/** Name of the secret somebody else owns. */
+#define SECRET_OTHER "ts-other-owner"
+
 /** Value of the secret the test stores; must never come back in clear. */
 #define SECRET_VALUE "topsecret-value"
 
@@ -46,6 +49,10 @@ main(int argc, char **argv)
     tsapi_http_resp resp = TSAPI_HTTP_RESP_INIT;
     uint64_t        id = UINT64_MAX;
     te_bool         stored = FALSE;
+    tsapi_session   admin;
+    tsapi_http_resp resp_other = TSAPI_HTTP_RESP_INIT;
+    uint64_t        other = UINT64_MAX;
+    char            edit[256];
     char            body[256];
     char            value[TSAPI_VALUE_LEN];
 
@@ -67,6 +74,19 @@ main(int argc, char **argv)
     else
         CHECK_RC(tsapi_core_login_user(&sess));
 
+    if (!is_admin)
+    {
+        TEST_STEP("Store a secret of the administrator's");
+        tsapi_session_init(&admin);
+        CHECK_RC(tsapi_core_login_admin(&admin));
+        CHECK_RC(tsapi_http_post_json(&admin, "/secret/edit",
+                                      "{\"strs\":{\"name\":\"" SECRET_OTHER
+                                      "\",\"secret_value\":\"" SECRET_VALUE
+                                      "\"}}", &resp_other));
+        if (resp_other.status != 200)
+            TEST_VERDICT("Administrator cannot store a secret");
+    }
+
     TEST_STEP("Store a secret");
     CHECK_RC(tsapi_http_post_json(&sess, "/secret/edit",
                                   "{\"strs\":{\"name\":\"" SECRET_NAME "\","
@@ -76,20 +96,13 @@ main(int argc, char **argv)
 
     if (!is_admin)
     {
-        if (resp.status != 403)
-            TEST_VERDICT("Regular user was allowed to write a secret");
-
-        TEST_STEP("Check the listing is refused too");
-        tsapi_http_resp_free(&resp);
-        CHECK_RC(tsapi_http_get(&sess, "/secret/list", &resp));
-        if (resp.status != 403)
-            TEST_VERDICT("Regular user was allowed to list the secrets");
-
-        TEST_SUCCESS;
+        /* Refusals below are only worth something for a live secret. */
+        CHECK_RC(tsapi_json_u64(&resp_other, "id", &other));
+        snprintf(body, sizeof(body), "{\"id\":%" PRIu64 "}", other);
     }
 
     if (resp.status != 200)
-        TEST_VERDICT("Administrator cannot store a secret");
+        TEST_VERDICT("An active account cannot store a secret");
     if (!tsapi_json_bool(&resp, "succeeded", FALSE))
     {
         RING("Response body: %s", resp.body.ptr);
@@ -103,7 +116,7 @@ main(int argc, char **argv)
     tsapi_http_resp_free(&resp);
     CHECK_RC(tsapi_http_get(&sess, "/secret/list", &resp));
     if (resp.status != 200)
-        TEST_VERDICT("Administrator cannot list the secrets");
+        TEST_VERDICT("An active account cannot list its secrets");
     if (!tsapi_http_body_has(&resp, SECRET_NAME))
     {
         RING("Response body: %s", resp.body.ptr);
@@ -111,6 +124,40 @@ main(int argc, char **argv)
     }
     if (tsapi_http_body_has(&resp, SECRET_VALUE))
         TEST_VERDICT("Secret listing carries the stored value");
+
+    if (!is_admin)
+    {
+        static const char *calls[] = { "/secret/get", "/secret/del" };
+        unsigned int       i;
+
+        TEST_STEP("Check the administrator's secret does not show");
+        if (tsapi_http_body_has(&resp, SECRET_OTHER))
+            TEST_VERDICT("Regular user was shown somebody else's secret");
+
+        for (i = 0; i < TE_ARRAY_LEN(calls); i++)
+        {
+            tsapi_http_resp_free(&resp);
+            CHECK_RC(tsapi_http_post_json(&sess, calls[i], body, &resp));
+            RING("%s answered %d", calls[i], resp.status);
+            if (resp.status != 404)
+                TEST_VERDICT("Somebody else's secret is not refused as one "
+                             "that does not exist");
+        }
+
+        snprintf(edit, sizeof(edit),
+                 "{\"id\":%" PRIu64 ",\"strs\":{\"name\":\"" SECRET_OTHER
+                 "\",\"secret_value\":\"taken\"}}", other);
+        tsapi_http_resp_free(&resp);
+        CHECK_RC(tsapi_http_post_json(&sess, "/secret/edit", edit, &resp));
+        if (resp.status != 404)
+            TEST_VERDICT("Regular user can write to somebody else's secret");
+
+        TEST_STEP("Check the administrator still has it");
+        tsapi_http_resp_free(&resp);
+        CHECK_RC(tsapi_http_post_json(&admin, "/secret/get", body, &resp));
+        if (resp.status != 200 || !tsapi_http_body_has(&resp, SECRET_OTHER))
+            TEST_VERDICT("A refused call changed somebody else's secret");
+    }
 
     TEST_STEP("Read the secret back and check the value is masked");
     tsapi_http_resp_free(&resp);
@@ -157,6 +204,15 @@ main(int argc, char **argv)
     TEST_SUCCESS;
 
 cleanup:
+
+    if (other != UINT64_MAX)
+    {
+        tsapi_http_resp_free(&resp_other);
+        snprintf(edit, sizeof(edit), "{\"id\":%" PRIu64 "}", other);
+        CLEANUP_CHECK_RC(tsapi_http_post_json(&admin, "/secret/del", edit,
+                                              &resp_other));
+    }
+    tsapi_http_resp_free(&resp_other);
 
     if (stored)
     {

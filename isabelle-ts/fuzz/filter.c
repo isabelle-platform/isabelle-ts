@@ -38,8 +38,11 @@ static const char *fuzz_hostile[] = {
     "{\"$expr\":{\"$gt\":[\"$id\",0]}}",
     "{\"$function\":{\"body\":\"function(){return true}\"}}",
     "{\"strs.name\":{\"$exists\":true}}",
-    "{\"strs.name\":{\"$in\":[\"a\",\"b\"]}}",
-    "{\"strs.name\":{\"$nin\":[\"a\"]}}",
+    "{\"strs.name\":{\"$in\":\"a\"}}",
+    "{\"strs.name\":{\"$in\":[{\"$regex\":\"^a\"}]}}",
+    "{\"strs.name\":{\"$nin\":[[\"a\"]]}}",
+    "{\"strs.otp\":{\"$in\":[\"1\",\"2\"]}}",
+    "{\"strs.password\":{\"$nin\":[\"a\"]}}",
     "{\"strs.name\":{\"$not\":{\"$eq\":\"a\"}}}",
     "{\"$nor\":[{\"strs.name\":\"a\"}]}",
     "{\"strs.name\":{\"$mod\":[2,0]}}",
@@ -75,6 +78,8 @@ static const char *fuzz_benign[] = {
     "{\"u64s.count\":{\"$gte\":0}}",
     "{\"$and\":[{\"strs.name\":{\"$ne\":\"x\"}},{\"u64s.count\":{\"$lt\":9}}]}",
     "{\"$or\":[{\"strs.name\":\"a\"},{\"strs.name\":\"b\"}]}",
+    "{\"strs.name\":{\"$in\":[\"a\",\"b\"]}}",
+    "{\"strs.name\":{\"$nin\":[\"a\"]}}",
 };
 
 /** Which side of the guard the iteration probes. */

@@ -30,6 +30,9 @@ typedef enum sec_role {
     { "admin", SEC_ROLE_ADMIN }, \
     { "user",  SEC_ROLE_USER  }
 
+/** Identifier no account has. */
+#define SEC_NO_SUCH_ID 999999
+
 /**
  * Fail the test if a listing answer carries a credential.
  *
@@ -65,7 +68,6 @@ main(int argc, char **argv)
     uint64_t        own_id = UINT64_MAX;
     uint64_t        other_id = UINT64_MAX;
     uint64_t        ids[16];
-    uint64_t        total = 0;
     size_t          num = 0;
 
     TEST_START;
@@ -105,16 +107,13 @@ main(int argc, char **argv)
 
     TEST_STEP("Read the other account by identifier");
     CHECK_RC(tsapi_core_item_get(&sess, "user", other_id, &resp));
-    if (resp.status != 200)
-        TEST_VERDICT("Reading an account by identifier failed");
-
-    CHECK_RC(tsapi_core_list_ids(&resp, ids, TE_ARRAY_LEN(ids), &num));
-    if (tsapi_json_u64(&resp, "total_count", &total) != 0)
-        TEST_VERDICT("A listing answer carries no total count");
-    RING("Answer holds %zu item(s), total count %" PRIu64, num, total);
 
     if (role == SEC_ROLE_ADMIN)
     {
+        if (resp.status != 200)
+            TEST_VERDICT("Reading an account by identifier failed");
+
+        CHECK_RC(tsapi_core_list_ids(&resp, ids, TE_ARRAY_LEN(ids), &num));
         if (num != 1 || ids[0] != other_id)
             TEST_VERDICT("An administrator cannot read another account");
 
@@ -128,15 +127,17 @@ main(int argc, char **argv)
     }
     else
     {
-        if (num != 0)
-            TEST_VERDICT("An ordinary account can read another account");
+        int hidden = resp.status;
 
-        if (total != 1)
-        {
-            ERROR("Total count is %" PRIu64 ", expected 1", total);
-            TEST_VERDICT("The count of matching accounts does not survive "
-                         "the filtering");
-        }
+        /* What is withheld must look like what is not there. */
+        tsapi_http_resp_free(&resp);
+        CHECK_RC(tsapi_core_item_get(&sess, "user", SEC_NO_SUCH_ID, &resp));
+        RING("Another account answered %d, a missing one %d", hidden,
+             resp.status);
+        if (hidden == 200)
+            TEST_VERDICT("An ordinary account can read another account");
+        if (hidden != resp.status)
+            TEST_VERDICT("A withheld account can be told from a missing one");
     }
 
     TEST_STEP("Read the caller's own account");
@@ -168,16 +169,17 @@ main(int argc, char **argv)
      * A listing is a name-picker: it is what a screen showing "assigned to"
      * reads. Names are the whole of what it needs, and an e-mail is a login,
      * so handing one out turns any account into an enumeration of the
-     * credentials of every other.
+     * credentials of every other. An administrator is the exception: that
+     * listing is how they tell the accounts apart.
      */
-    if (tsapi_http_body_has(&resp, "\"email\""))
+    if (role != SEC_ROLE_ADMIN && tsapi_http_body_has(&resp, "\"email\""))
     {
         RING("Response body: %s", resp.body.ptr);
         TEST_VERDICT("A listing of the account collection carried an e-mail "
                      "address");
     }
 
-    if (tsapi_http_body_has(&resp, "\"login\""))
+    if (role != SEC_ROLE_ADMIN && tsapi_http_body_has(&resp, "\"login\""))
     {
         RING("Response body: %s", resp.body.ptr);
         TEST_VERDICT("A listing of the account collection carried a login");

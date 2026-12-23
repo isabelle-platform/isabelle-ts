@@ -282,6 +282,13 @@ extern te_errno tsapi_core_item_list(tsapi_session *sess,
 extern const char *tsapi_core_user_password_hash(void);
 
 /**
+ * Whether the server was built with the security plugin.
+ *
+ * @return @c TRUE when it was
+ */
+extern te_bool tsapi_core_has_security(void);
+
+/**
  * Provision a user account.
  *
  * The account gets the shared test password, so it can log in immediately.

@@ -7,6 +7,9 @@
 		"user_role_prefix": "role_is_"
 	},
 	"strstrs": {
+		"public_settings": {
+			"1": "site_name"
+		},
 		"collections": {
 			"1": "user",
 			"2": "note",

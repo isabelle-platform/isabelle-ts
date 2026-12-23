@@ -301,7 +301,7 @@
 
               @par Expected Results:
               - explicit_false: logs in, is reported as active but not admin,
-                and is refused by the settings endpoint.
+                and is refused by the sign-in configuration endpoint.
               - inactive_admin: cannot log in at all, even though it carries
                 the admin flag.
         -->
