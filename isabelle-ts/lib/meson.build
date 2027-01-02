@@ -4,6 +4,7 @@ sources = [
     'tsapi_evo.c',
     'tsapi_http.c',
     'tsapi_core.c',
+    'tsapi_store.c',
     'tsapi_fuzz.c',
 ]
 

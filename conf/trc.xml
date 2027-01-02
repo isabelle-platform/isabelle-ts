@@ -228,38 +228,18 @@
             <iter result="PASSED">
               <arg name="stage">single_use</arg>
               <notes />
-              <results tags="security">
-                <result value="SKIPPED">
-                  <verdict>The plugin shows the code to nobody</verdict>
-                </result>
-              </results>
             </iter>
             <iter result="PASSED">
               <arg name="stage">throttled</arg>
               <notes />
-              <results tags="security">
-                <result value="SKIPPED">
-                  <verdict>The plugin shows the code to nobody</verdict>
-                </result>
-              </results>
             </iter>
             <iter result="PASSED">
               <arg name="stage">attempts</arg>
               <notes />
-              <results tags="security">
-                <result value="SKIPPED">
-                  <verdict>The plugin shows the code to nobody</verdict>
-                </result>
-              </results>
             </iter>
             <iter result="PASSED">
               <arg name="stage">parallel</arg>
               <notes />
-              <results tags="security">
-                <result value="SKIPPED">
-                  <verdict>The plugin shows the code to nobody</verdict>
-                </result>
-              </results>
             </iter>
           </test>
           <test name="cookie" type="script">
@@ -330,19 +310,24 @@
           </test>
           <test name="user_exposure" type="script">
             <objective>Account collection exposure</objective>
-            <notes>Plain core exempts the record's owner from redaction, so a
-                   self-read carries the hash. The security plugin strips the
-                   hash, the salt and the one-time code.</notes>
-            <iter result="FAILED">
+            <notes>The owner's record and an admin's read of another account
+                   carry no password hash, no salt and no one-time code.</notes>
+            <iter result="PASSED">
               <notes />
-              <results tags="security">
-                <result value="PASSED"/>
-              </results>
-              <results>
-                <result value="FAILED">
-                  <verdict>An account can read its own stored password hash</verdict>
-                </result>
-              </results>
+            </iter>
+          </test>
+          <test name="admin_otp_write" type="script">
+            <objective>An admin-written one-time code</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
+            </iter>
+          </test>
+          <test name="profile_round_trip" type="script">
+            <objective>Saving an account's own record unchanged</objective>
+            <notes />
+            <iter result="PASSED">
+              <notes />
             </iter>
           </test>
           <test name="oauth_config" type="script">

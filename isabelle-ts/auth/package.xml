@@ -489,6 +489,57 @@
             </script>
         </run>
 
+        <!-- @page isabelle-auth-admin_otp_write Admin-Written One-Time Code
+              @objective Check that an administrator cannot pick a one-time
+                         code for another account and sign in with it.
+
+              @par Scenario:
+              -# Provision an account and sign in as it with its password.
+              -# As the administrator, write a code and an expiry into it.
+              -# Try the code as the account's password.
+              -# Sign in with the real password and read the account back.
+
+              @par Expected Results:
+              - The written code does not sign in, and the stored password
+                hash survives the write.
+        -->
+        <run name="admin_otp_write">
+            <script name="admin_otp_write">
+                <objective>
+                    Check an admin write of the one-time code fields.
+
+                    - A code the administrator chose is a login for somebody
+                      else's account.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+
+        <!-- @page isabelle-auth-profile_round_trip Profile Round Trip
+              @objective Check that saving an account's own record unchanged
+                         leaves its password working.
+
+              @par Scenario:
+              -# Provision an account, read its own record.
+              -# Write it back unchanged, replacing the stored record.
+              -# Sign in again with the same password.
+
+              @par Expected Results:
+              - The password still signs in.
+        -->
+        <run name="profile_round_trip">
+            <script name="profile_round_trip">
+                <objective>
+                    Check a read-then-write of the own record.
+
+                    - A field the read hid is a field the write may drop.
+
+                    @md
+                </objective>
+            </script>
+        </run>
+
         <!-- @page isabelle-auth-oauth_config Identity Provider Configuration
               @objective Check who may configure an identity provider, what
                          the configuration gives back, and that saving a form

@@ -13,6 +13,8 @@ tests = [
     'registration',
     'otp_lifecycle',
     'user_exposure',
+    'admin_otp_write',
+    'profile_round_trip',
     'oauth_config',
     'oauth_flow',
     'ldap_config',

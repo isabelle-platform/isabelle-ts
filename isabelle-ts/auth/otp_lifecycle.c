@@ -23,6 +23,13 @@
 #include "tsapi_core.h"
 #include "tsapi_evo.h"
 #include "tsapi_http.h"
+#include "tsapi_store.h"
+
+/** Hypothesis the parallel stage settles. */
+#define OTP_HYPOTHESIS "parallel-otp-guesses-stay-under-the-attempt-limit"
+
+/** The longest gap between connecting and sending that is tolerated, ms. */
+#define OTP_MAX_GAP_MS 4000
 
 /** How many failed attempts the code is allowed to survive. */
 #define OTP_MAX_ATTEMPTS 5
@@ -47,35 +54,21 @@ typedef enum auth_otp_stage {
 /**
  * Read the code currently stored for an account.
  *
- * The code is delivered out of band, so a test can only see it the way an
- * operator would: by reading the account record as an administrator.
+ * The server no longer serves the code to anybody, so it is read from the
+ * store the server was started on, the way an operator with shell access
+ * would.
  *
- * @param[in,out] admin  Session of an administrator
- * @param[in]     id     Account identifier
- * @param[out]    code   Buffer for the code
- * @param[in]     len    Size of @p code
+ * @param[in]  id        Account identifier
+ * @param[out] code      Buffer for the code
+ * @param[in]  len       Size of @p code
+ * @param[out] attempts  Failed attempts counted (may be @c NULL)
  *
  * @return Status code.
  */
 static te_errno
-otp_read(tsapi_session *admin, uint64_t id, char *code, size_t len)
+otp_read(uint64_t id, char *code, size_t len, uint64_t *attempts)
 {
-    tsapi_http_resp resp = TSAPI_HTTP_RESP_INIT;
-    te_errno        rc;
-
-    rc = tsapi_core_item_get(admin, "user", id, &resp);
-    if (rc == 0 && resp.status != 200)
-    {
-        ERROR("Reading the account answered %d", resp.status);
-        rc = TE_RC(TE_TAPI, TE_EPROTO);
-    }
-
-    if (rc == 0 && tsapi_json_str(&resp, "otp", code, len) != 0)
-        code[0] = '\0';
-
-    tsapi_http_resp_free(&resp);
-
-    return rc;
+    return tsapi_store_user_otp(id, code, len, attempts);
 }
 
 /**
@@ -101,22 +94,65 @@ otp_guess(const char *code, unsigned int n, char *guess, size_t len)
     guess[last] = (char)('0' + ((guess[last] - '0' + 1 + n % 9) % 10));
 }
 
+/** Requests of the simultaneous guesses, kept where cleanup can reach. */
+static te_string otp_request[OTP_GUESSERS];
+/** Sockets of the simultaneous guesses. */
+static int       otp_sock[OTP_GUESSERS];
+/** RPC servers of the simultaneous guesses. */
+static rcf_rpc_server *otp_pco[OTP_GUESSERS];
+
+/** Prepare the per-guess state so that cleanup is always safe. */
+static void
+otp_fleet_init(void)
+{
+    unsigned int i;
+
+    for (i = 0; i < OTP_GUESSERS; i++)
+    {
+        otp_request[i] = (te_string)TE_STRING_INIT;
+        otp_sock[i] = -1;
+        otp_pco[i] = NULL;
+    }
+}
+
+/** Close the sockets and free the requests of the guesses. */
+static void
+otp_fleet_free(void)
+{
+    unsigned int i;
+
+    for (i = 0; i < OTP_GUESSERS; i++)
+    {
+        if (otp_sock[i] >= 0 && otp_pco[i] != NULL)
+            tsapi_http_close(otp_pco[i], otp_sock[i]);
+        otp_sock[i] = -1;
+        te_string_free(&otp_request[i]);
+    }
+}
+
 /**
  * Send many wrong codes at once.
  *
- * Every request leaves before any answer is read: guesses made one after
- * another would each see the count the one before it left.
+ * Every RPC server is created first, then every socket is connected, and
+ * only then does any request leave: a server closes a connection that sits
+ * idle for a few seconds, so the time between connect and send is measured
+ * and must stay short.
  *
- * @param login  Login of the account
- * @param code   The right code
+ * @param login    Login of the account
+ * @param code     The right code
+ * @param max_gap  Where to put the largest connect-to-send gap, ms
  */
 static void
-otp_guess_together(const char *login, const char *code)
+otp_guess_together(const char *login, const char *code, uint64_t *max_gap)
 {
-    rcf_rpc_server *pco[OTP_GUESSERS];
-    int             sock[OTP_GUESSERS];
-    te_string       request[OTP_GUESSERS];
-    unsigned int    i;
+    uint64_t      connected[OTP_GUESSERS];
+    uint64_t      sent[OTP_GUESSERS];
+    unsigned int  i;
+
+    *max_gap = 0;
+
+    for (i = 0; i < OTP_GUESSERS; i++)
+        CHECK_RC(tsapi_http_pco_get(i, &otp_pco[i]));
 
     for (i = 0; i < OTP_GUESSERS; i++)
     {
@@ -127,25 +163,37 @@ otp_guess_together(const char *login, const char *code)
         };
 
         otp_guess(code, i, guess, sizeof(guess));
-        request[i] = (te_string)TE_STRING_INIT;
-        CHECK_RC(tsapi_http_pco_get(i, &pco[i]));
-        CHECK_RC(tsapi_http_open(pco[i], &sock[i]));
-        CHECK_RC(tsapi_http_build_form(&request[i], NULL, "/login", fields,
-                                       TE_ARRAY_LEN(fields)));
+        CHECK_RC(tsapi_http_build_form(&otp_request[i], NULL, "/login",
+                                       fields, TE_ARRAY_LEN(fields)));
     }
 
     for (i = 0; i < OTP_GUESSERS; i++)
     {
-        pco[i]->op = RCF_RPC_CALL;
-        RPC_AWAIT_ERROR(pco[i]);
-        (void)rpc_send(pco[i], sock[i], request[i].ptr, request[i].len, 0);
+        CHECK_RC(tsapi_http_open(otp_pco[i], &otp_sock[i]));
+        connected[i] = tsapi_now_ms();
     }
 
     for (i = 0; i < OTP_GUESSERS; i++)
     {
-        pco[i]->op = RCF_RPC_WAIT;
-        RPC_AWAIT_ERROR(pco[i]);
-        if (rpc_send(pco[i], sock[i], request[i].ptr, request[i].len, 0) < 0)
+        otp_pco[i]->op = RCF_RPC_CALL;
+        RPC_AWAIT_ERROR(otp_pco[i]);
+        sent[i] = tsapi_now_ms();
+        (void)rpc_send(otp_pco[i], otp_sock[i], otp_request[i].ptr,
+                       otp_request[i].len, 0);
+    }
+
+    for (i = 0; i < OTP_GUESSERS; i++)
+    {
+        if (sent[i] - connected[i] > *max_gap)
+            *max_gap = sent[i] - connected[i];
+    }
+
+    for (i = 0; i < OTP_GUESSERS; i++)
+    {
+        otp_pco[i]->op = RCF_RPC_WAIT;
+        RPC_AWAIT_ERROR(otp_pco[i]);
+        if (rpc_send(otp_pco[i], otp_sock[i], otp_request[i].ptr,
+                     otp_request[i].len, 0) < 0)
             TEST_VERDICT("A simultaneous login could not be sent");
     }
 
@@ -153,13 +201,11 @@ otp_guess_together(const char *login, const char *code)
     {
         tsapi_http_resp resp = TSAPI_HTTP_RESP_INIT;
 
-        CHECK_RC(tsapi_http_read(pco[i], sock[i], &resp));
+        CHECK_RC(tsapi_http_read(otp_pco[i], otp_sock[i], &resp));
         if (tsapi_json_bool(&resp, "succeeded", FALSE))
             TEST_VERDICT("A guessed one-time password was accepted");
 
         tsapi_http_resp_free(&resp);
-        tsapi_http_close(pco[i], sock[i]);
-        te_string_free(&request[i]);
     }
 }
 
@@ -177,10 +223,14 @@ main(int argc, char **argv)
     char             code[TSAPI_VALUE_LEN];
     char             again[TSAPI_VALUE_LEN];
     char             login[64];
+    uint64_t         attempts = 0;
+    uint64_t         gap = 0;
     char             email[128];
     unsigned         i;
 
     TEST_START;
+
+    otp_fleet_init();
 
     TEST_STEP("Parse test parameters");
     TEST_GET_ENUM_PARAM(stage, AUTH_OTP_STAGE_LIST);
@@ -215,15 +265,10 @@ main(int argc, char **argv)
         TEST_VERDICT("One-time password endpoint answered with an unexpected "
                      "HTTP status");
 
-    /*
-     * Core lets an administrator read the code, which is how this test gets
-     * it. The plugin takes it out of every answer and only mails it.
-     */
-    if (tsapi_core_has_security())
-        TEST_SKIP("The plugin shows the code to nobody");
-
-    TEST_STEP("Read the code the way its owner would receive it");
-    CHECK_RC(otp_read(&admin, id, code, sizeof(code)));
+    TEST_STEP("Read the issued code from the store");
+    if (otp_read(id, code, sizeof(code), NULL) != 0)
+        TEST_SKIP("Neither a file store nor a Mongo store could be read on "
+                  "the agent, so the issued code cannot be known");
     if (code[0] == '\0')
         TEST_VERDICT("No one-time password was issued for an active account");
     RING("Issued code of %zu characters", strlen(code));
@@ -247,7 +292,7 @@ main(int argc, char **argv)
             }
 
             TEST_STEP("Check the code is gone from the account");
-            CHECK_RC(otp_read(&admin, id, again, sizeof(again)));
+            CHECK_RC(otp_read(id, again, sizeof(again), NULL));
             if (again[0] != '\0')
                 TEST_VERDICT("A used one-time password is still stored");
 
@@ -271,7 +316,7 @@ main(int argc, char **argv)
                 TEST_VERDICT("One-time password endpoint answered with an "
                              "unexpected HTTP status");
 
-            CHECK_RC(otp_read(&admin, id, again, sizeof(again)));
+            CHECK_RC(otp_read(id, again, sizeof(again), NULL));
             if (strcmp(code, again) != 0)
             {
                 TEST_VERDICT("A second request inside the resend window "
@@ -291,7 +336,13 @@ main(int argc, char **argv)
             TEST_STEP("Guess the code until the attempts run out");
             if (stage == AUTH_OTP_PARALLEL)
             {
-                otp_guess_together(login, code);
+                otp_guess_together(login, code, &gap);
+                TEST_ARTIFACT("Hypothesis %s: largest gap between connect "
+                              "and send was %" PRIu64 " ms", OTP_HYPOTHESIS,
+                              gap);
+                if (gap >= OTP_MAX_GAP_MS)
+                    TEST_FAIL("The guesses sat connected for %" PRIu64
+                              " ms before they were sent", gap);
             }
             else
             {
@@ -308,11 +359,27 @@ main(int argc, char **argv)
                 }
             }
 
+            TEST_STEP("Check how many guesses were compared");
+            CHECK_RC(otp_read(id, again, sizeof(again), &attempts));
+            RING("The store counts %" PRIu64 " failed attempts", attempts);
+            if (stage == AUTH_OTP_PARALLEL && attempts > OTP_MAX_ATTEMPTS)
+            {
+                RING("Hypothesis %s: %" PRIu64 " attempts counted",
+                     OTP_HYPOTHESIS, attempts);
+                TEST_VERDICT("More than 5 OTP guesses were compared");
+            }
+
             TEST_STEP("Check the real code no longer works");
             CHECK_RC(tsapi_core_login(&sess, login, code, &succeeded, NULL,
                                       0));
             if (succeeded)
             {
+                if (stage == AUTH_OTP_PARALLEL)
+                {
+                    RING("Hypothesis %s: the right code still signs in",
+                         OTP_HYPOTHESIS);
+                    TEST_VERDICT("More than 5 OTP guesses were compared");
+                }
                 TEST_VERDICT("A one-time password survived being guessed at "
                              "repeatedly");
             }
@@ -326,6 +393,10 @@ main(int argc, char **argv)
                 TEST_VERDICT("Guessing a one-time password locked out the "
                              "ordinary password");
             }
+            if (stage == AUTH_OTP_PARALLEL)
+                TEST_ARTIFACT("Hypothesis %s: %" PRIu64 " attempts counted "
+                              "after %d parallel guesses", OTP_HYPOTHESIS,
+                              attempts, OTP_GUESSERS);
             break;
 
         default:
@@ -339,6 +410,8 @@ main(int argc, char **argv)
     TEST_SUCCESS;
 
 cleanup:
+
+    otp_fleet_free();
 
     if (created)
         (void)tsapi_core_user_del(&admin, id);

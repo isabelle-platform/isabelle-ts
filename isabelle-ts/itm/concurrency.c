@@ -24,6 +24,13 @@
 #include "tsapi_core.h"
 #include "tsapi_evo.h"
 #include "tsapi_http.h"
+#include "tsapi_store.h"
+
+/** Hypothesis this test settles. */
+#define CONCURRENCY_HYPOTHESIS "concurrent-item-creation-answers-every-writer"
+
+/** The longest tolerated gap between connecting and sending, ms. */
+#define ITM_MAX_GAP_MS 4000
 
 /** Number of clients creating an item at the same moment. */
 #define ITM_WRITERS 16
@@ -49,6 +56,9 @@ main(int argc, char **argv)
     unsigned int  ready = 0;
     size_t        num = 0;
     uint64_t      total = 0;
+    uint64_t      connected[ITM_WRITERS];
+    uint64_t      sent[ITM_WRITERS];
+    uint64_t      max_gap = 0;
 
     TEST_START;
 
@@ -65,7 +75,10 @@ main(int argc, char **argv)
 
     memset(writers, 0, sizeof(writers));
     for (i = 0; i < ITM_WRITERS; i++)
+    {
         writers[i].sock = -1;
+        writers[i].request = (te_string)TE_STRING_INIT;
+    }
 
     TEST_STEP("Log in as the administrator");
     tsapi_session_init(&sess);
@@ -74,15 +87,16 @@ main(int argc, char **argv)
     TEST_STEP("Start the collection from empty");
     CHECK_RC(tsapi_core_collection_wipe(&sess, collection, NULL));
 
-    TEST_STEP("Bring up one client per writer and connect them all");
+    TEST_STEP("Bring up every RPC server first");
+    for (i = 0; i < ITM_WRITERS; i++)
+        CHECK_RC(tsapi_http_pco_get(i, &writers[i].pco));
+
+    TEST_STEP("Build every request");
     for (i = 0; i < ITM_WRITERS; i++)
     {
         tsapi_http_field field;
         char             body[160];
         char             path[256];
-
-        CHECK_RC(tsapi_http_pco_get(i, &writers[i].pco));
-        CHECK_RC(tsapi_http_open(writers[i].pco, &writers[i].sock));
 
         snprintf(body, sizeof(body),
                  "{\"strs\":{\"name\":\"ts-conc-%u\"}}", i);
@@ -93,6 +107,13 @@ main(int argc, char **argv)
         field.value = body;
         CHECK_RC(tsapi_http_build_form(&writers[i].request, &sess, path,
                                        &field, 1));
+    }
+
+    TEST_STEP("Connect every client, with nothing else in between");
+    for (i = 0; i < ITM_WRITERS; i++)
+    {
+        CHECK_RC(tsapi_http_open(writers[i].pco, &writers[i].sock));
+        connected[i] = tsapi_now_ms();
         ready++;
     }
     RING("%u clients connected and holding a request each", ready);
@@ -108,9 +129,21 @@ main(int argc, char **argv)
     {
         writers[i].pco->op = RCF_RPC_CALL;
         RPC_AWAIT_ERROR(writers[i].pco);
+        sent[i] = tsapi_now_ms();
         (void)rpc_send(writers[i].pco, writers[i].sock,
                        writers[i].request.ptr, writers[i].request.len, 0);
     }
+
+    for (i = 0; i < ITM_WRITERS; i++)
+    {
+        if (sent[i] - connected[i] > max_gap)
+            max_gap = sent[i] - connected[i];
+    }
+    TEST_ARTIFACT("Hypothesis %s: largest gap between connect and send was "
+                  "%" PRIu64 " ms", CONCURRENCY_HYPOTHESIS, max_gap);
+    if (max_gap >= ITM_MAX_GAP_MS)
+        TEST_FAIL("The writers sat connected for %" PRIu64 " ms before "
+                  "they were sent", max_gap);
 
     TEST_STEP("Collect the sends");
     for (i = 0; i < ITM_WRITERS; i++)
@@ -135,7 +168,8 @@ main(int argc, char **argv)
         if (tsapi_http_read(writers[i].pco, writers[i].sock, &resp) != 0)
         {
             tsapi_http_resp_free(&resp);
-            ERROR("Writer %u got no answer", i);
+            ERROR("Hypothesis %s: writer %u got no answer",
+                  CONCURRENCY_HYPOTHESIS, i);
             TEST_VERDICT("A concurrent creation went unanswered");
         }
 
@@ -167,10 +201,10 @@ main(int argc, char **argv)
         {
             if (writers[i].id == writers[j].id)
             {
-                ERROR("Writers %u and %u were both given id %" PRIu64, i, j,
+                ERROR("Hypothesis %s: writers %u and %u were both given id "
+                      "%" PRIu64, CONCURRENCY_HYPOTHESIS, i, j,
                       writers[i].id);
-                TEST_VERDICT("Concurrent creations were given the same "
-                             "identifier");
+                TEST_VERDICT("Two concurrent creations got the same id");
             }
         }
     }
@@ -214,6 +248,9 @@ main(int argc, char **argv)
 
     TEST_STEP("Empty the collection again");
     CHECK_RC(tsapi_core_collection_wipe(&sess, collection, NULL));
+
+    TEST_ARTIFACT("Hypothesis %s: %u writers each got an answer and a "
+                  "distinct id", CONCURRENCY_HYPOTHESIS, ITM_WRITERS);
 
     TEST_SUCCESS;
 
