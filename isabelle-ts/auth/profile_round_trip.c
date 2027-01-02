@@ -86,18 +86,18 @@ main(int argc, char **argv)
      * What the client saw is what it writes: the fields the read showed, the
      * fields it did not show stay out of the body.
      */
-    CHECK_RC(te_string_append(&record, "{\"id\":%" PRIu64 ",\"strs\":{"
-                              "\"login\":\"%s\",\"email\":\"%s@isabelle.test\"",
-                              id, ROUND_LOGIN, ROUND_LOGIN));
+    te_string_append(&record, "{\"id\":%" PRIu64 ",\"strs\":{"
+                     "\"login\":\"%s\",\"email\":\"%s@isabelle.test\"",
+                     id, ROUND_LOGIN, ROUND_LOGIN);
     if (name[0] != '\0')
     {
-        CHECK_RC(te_string_append(&record, ",\"name\":\"%s\"", name));
+        te_string_append(&record, ",\"name\":\"%s\"", name);
     }
     if (hash[0] != '\0')
     {
-        CHECK_RC(te_string_append(&record, ",\"password\":\"%s\"", hash));
+        te_string_append(&record, ",\"password\":\"%s\"", hash);
     }
-    CHECK_RC(te_string_append(&record, "},\"bools\":{\"role_is_active\":true}}"));
+    te_string_append(&record, "},\"bools\":{\"role_is_active\":true}}");
     CHECK_RC(tsapi_core_item_edit_result(&own, "user", id, record.ptr, FALSE,
                                          &saved, error, sizeof(error)));
     RING("The save was %s %s", saved ? "accepted" : "refused", error);

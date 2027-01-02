@@ -106,8 +106,8 @@ tsapi_store_file_otp(const char *text, char *code, size_t len,
     tsapi_http_resp fake = TSAPI_HTTP_RESP_INIT;
 
     code[0] = '\0';
-    if (te_string_append(&fake.body, "%s", text) == 0)
-        (void)tsapi_json_str(&fake, "otp", code, len);
+    te_string_append(&fake.body, "%s", text);
+    (void)tsapi_json_str(&fake, "otp", code, len);
     if (attempts != NULL && tsapi_json_u64(&fake, "otp_attempts", attempts) != 0)
         *attempts = 0;
     tsapi_http_resp_free(&fake);
@@ -140,12 +140,12 @@ tsapi_store_mongo_otp(uint64_t id, char *code, size_t len,
     memset(&status, 0, sizeof(status));
     code[0] = '\0';
 
-    rc = te_string_append(&target, "%s/%s",
-                          tsapi_core_env("TE_ISABELLE_DB_URL",
-                                         "mongodb://127.0.0.1:27017"),
-                          tsapi_core_env("TE_ISABELLE_DB", "isabelle_ts"));
-    if (rc == 0)
-        rc = te_string_append(&script,
+    rc = 0;
+    te_string_append(&target, "%s/%s",
+                     tsapi_core_env("TE_ISABELLE_DB_URL",
+                                    "mongodb://127.0.0.1:27017"),
+                     tsapi_core_env("TE_ISABELLE_DB", "isabelle_ts"));
+    te_string_append(&script,
                               "var d = db.user.findOne({id: %" PRIu64 "});"
                               "print('OTP=[' + ((d && d.strs && d.strs.otp)"
                               " ? d.strs.otp : '') + ';' + "
