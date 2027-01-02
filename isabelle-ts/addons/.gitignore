@@ -3,3 +3,5 @@
 *
 !.gitignore
 !prologue.c
+!package.xml
+!meson.build
